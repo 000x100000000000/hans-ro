@@ -2,3 +2,6 @@ var/
 .env
 __pycache__/
 .godot/
+reference/
+client/
+native-engine.mjs

@@ -1,7 +1,12 @@
+FROM node:22-bookworm-slim AS node
 FROM python:3.12-slim
 WORKDIR /app
-RUN pip install --no-cache-dir "psycopg[binary]>=3.2,<4"
-COPY db.py game.py server.py schema.sql ./
-COPY public/ ./public/
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+COPY standalone.py tower.py standalone-schema.sql ./
+COPY scripts/import-save.py scripts/native-ledger.mjs scripts/native-host.mjs scripts/native-tower.mjs ./scripts/
+COPY native-engine.mjs ./
+COPY client/ ./client/
 ENV COFFEE_HOST=0.0.0.0 COFFEE_PORT=8786 PYTHONUNBUFFERED=1
-CMD ["python","server.py"]
+CMD ["python","standalone.py"]

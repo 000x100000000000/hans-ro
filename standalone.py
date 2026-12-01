@@ -1,0 +1,327 @@
+"""Loopback deployment backend for the preserved RO Survivors browser client."""
+import asyncio
+from collections import defaultdict, deque
+import hashlib
+import hmac
+import json
+import math
+import os
+from pathlib import Path
+import re
+import secrets
+import subprocess
+import time
+
+from aiohttp import web, WSMsgType
+import psycopg
+import tower
+from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
+
+ROOT=Path(__file__).resolve().parent
+DSN=os.environ['DATABASE_URL']
+BUILD='9742f92f6'
+limits=defaultdict(deque)
+RULES=json.loads((ROOT/'client/rules.json').read_text('utf8'))
+
+def native(doc,body,run=None):
+    result=subprocess.run(['node',str(ROOT/'scripts/native-ledger.mjs')],input=json.dumps({'doc':doc,'body':body,'run':run},default=str),capture_output=True,text=True,encoding='utf8',timeout=20)
+    if result.returncode:
+        code=result.stderr if result.stderr in ('bad','missing','unsupported') else 'native'
+        raise Reject(code,501 if code=='unsupported' else 400)
+    return json.loads(result.stdout)
+
+def connect(): return psycopg.connect(DSN,row_factory=dict_row)
+def password_hash(password,salt=None):
+    salt=salt or secrets.token_hex(16)
+    return salt+':'+hashlib.scrypt(password.encode(),salt=bytes.fromhex(salt),n=16384,r=8,p=1).hex()
+
+class Reject(Exception):
+    def __init__(self,code,status=400,**extra): self.body={'error':code,**extra}; self.status=status
+
+def bounded(value,depth=0):
+    if depth>32: raise Reject('bad')
+    if isinstance(value,dict):
+        if len(value)>10000: raise Reject('bad')
+        for k,v in value.items():
+            if not isinstance(k,str) or len(k)>200: raise Reject('bad')
+            bounded(v,depth+1)
+    elif isinstance(value,list):
+        if len(value)>20000: raise Reject('bad')
+        for v in value: bounded(v,depth+1)
+    elif isinstance(value,str):
+        if len(value)>4000000: raise Reject('bad')
+    elif isinstance(value,(int,float)) and (not math.isfinite(value) or abs(value)>1e15): raise Reject('bad')
+    elif value is not None and not isinstance(value,(bool,int,float)): raise Reject('bad')
+
+def valid_doc(doc):
+    if not isinstance(doc,dict) or len(doc)>300: raise Reject('bad')
+    for k,v in doc.items():
+        if not re.fullmatch(r'[\w.-]{1,160}',k) or not isinstance(v,str): raise Reject('bad')
+        try: parsed=json.loads(v)
+        except ValueError: raise Reject('bad')
+        bounded(parsed)
+        if k=='characters.v1':
+            if not isinstance(parsed,list) or len(parsed)>15: raise Reject('bad')
+            ids=[c.get('id') for c in parsed if isinstance(c,dict)]
+            if len(ids)!=len(parsed) or len(set(ids))!=len(ids): raise Reject('bad')
+    return doc
+
+def save_reply(account):
+    return {k:account[k] for k in ('id','name','rev','doc','recovery')}|{'px':1,'trade':{},'pending':[]}
+
+def validate_projection(old_doc,new_doc):
+    old=json.loads(old_doc.get('account.v1','{}'));new=json.loads(new_doc.get('account.v1','{}'))
+    for field,default in [('kafra',0),('materials',{}),('jewels',{}),('dust',0),('unlocks',[])]:
+        if old.get(field,default)!=new.get(field,default):raise Reject('authority',403)
+    before={x['uid']:x for x in old.get('inventory',[])}
+    after={x['uid']:x for x in new.get('inventory',[])}
+    if len(after)!=len(new.get('inventory',[])) or not set(before)<=set(after):raise Reject('authority',403)
+    existing={c['id'] for c in json.loads(old_doc.get('characters.v1','[]'))}
+    chars={c['id']:c for c in json.loads(new_doc.get('characters.v1','[]'))}
+    for uid,item in after.items():
+        if uid in before:
+            for field in ('itemId','quality','affixes','ilvl','tier','refine'):
+                if item.get(field)!=before[uid].get(field):raise Reject('authority',403)
+        else:
+            definition=RULES['items'].get(str(item.get('itemId')),{})
+            owner=item.get('owner')
+            # The shipped character creator may supply a starter without an owner field.
+            candidates=[c for cid,c in chars.items() if cid not in existing and c['job'] in definition.get('jobs',[])]
+            if not definition.get('starter') or not candidates or owner is not None and owner not in chars:raise Reject('authority',403)
+            if item.get('quality',0)!=0 or item.get('affixes',[]):raise Reject('authority',403)
+    def total_cards(account):
+        counts={}
+        for key,count in account.get('cards',{}).items():
+            if type(count) is not int or count<0:raise Reject('authority',403)
+            counts[str(key)]=count
+        for item in account.get('inventory',[]):
+            for card in item.get('cards',[]):
+                if card:counts[str(card)]=counts.get(str(card),0)+1
+        return {k:v for k,v in counts.items() if v}
+    if total_cards(old)!=total_cards(new):raise Reject('authority',403)
+
+def authenticate(con,token):
+    digest=hashlib.sha256(token.encode()).hexdigest()
+    row=con.execute('SELECT a.* FROM localro.accounts a JOIN localro.sessions s ON s.account=a.id WHERE s.token=%s AND s.expires>now() FOR UPDATE OF a',(digest,)).fetchone()
+    if not row: raise Reject('session',401)
+    return row
+
+def dispatch(method,action,b,token):
+    with connect() as con:
+        if action=='health': return {'ok':True,'build':BUILD,'database':'PostgreSQL','version':con.execute('SHOW server_version').fetchone()['server_version']}
+        if action in ('register','login'):
+            name=b.get('name','');password=b.get('password','')
+            if not isinstance(name,str) or not re.fullmatch(r'\w{3,16}',name) or not isinstance(password,str) or not 8<=len(password)<=128: raise Reject('bad')
+            if action=='register':
+                doc=valid_doc(b.get('doc',{}))
+                try: a=con.execute('INSERT INTO localro.accounts(name,password_hash,doc) VALUES(%s,%s,%s) RETURNING *',(name,password_hash(password),Jsonb(doc))).fetchone()
+                except psycopg.errors.UniqueViolation: raise Reject('nameTaken',409)
+            else:
+                a=con.execute('SELECT * FROM localro.accounts WHERE lower(name)=lower(%s)',(name,)).fetchone()
+                saved=a['password_hash'] if a else '0'*32+':'+'0'*128
+                if not hmac.compare_digest(saved,password_hash(password,saved.split(':')[0])) or not a: raise Reject('credentials',401)
+            raw=secrets.token_urlsafe(32)
+            con.execute('INSERT INTO localro.sessions(token,account) VALUES(%s,%s)',(hashlib.sha256(raw.encode()).hexdigest(),a['id']))
+            return save_reply(a)|{'token':raw}
+        if action in ('visit','crash'): return {'ok':True}
+        a=authenticate(con,token); aid=a['id']
+        if action=='logout':
+            con.execute('DELETE FROM localro.sessions WHERE token=%s',(hashlib.sha256(token.encode()).hexdigest(),));return {'ok':True}
+        if action=='save' and method=='GET': return save_reply(a)
+        if action=='save' and method=='PUT':
+            wid=b.get('wid');digest=hashlib.sha256(json.dumps(b,sort_keys=True,separators=(',',':')).encode()).hexdigest()
+            if not isinstance(wid,str) or not re.fullmatch('[a-zA-Z0-9_-]{8,80}',wid): raise Reject('bad')
+            old=con.execute('SELECT digest,reply FROM localro.writes WHERE account=%s AND wid=%s',(aid,wid)).fetchone()
+            if old:
+                if old['digest']!=digest: raise Reject('intent',409)
+                return old['reply']
+            if b.get('rev')!=a['rev']: raise Reject('conflict',409,rev=a['rev'],doc=a['doc'])
+            if 'doc' in b: doc=valid_doc(b['doc'])
+            else:
+                patch=b.get('patch')
+                if not isinstance(patch,dict): raise Reject('bad')
+                doc=dict(a['doc'])
+                for k,v in patch.items():
+                    if v is None: doc.pop(k,None)
+                    else: doc[k]=v
+                valid_doc(doc)
+            validate_projection(a['doc'],doc)
+            if b.get('run'):
+                run=con.execute('SELECT * FROM localro.runs WHERE id=%s AND account=%s FOR UPDATE',(b['run'],aid)).fetchone()
+                if not run: raise Reject('run',403)
+                con.execute('UPDATE localro.runs SET result=coalesce(result,%s) WHERE id=%s',(Jsonb({'settled':True}),run['id']))
+            row=con.execute('UPDATE localro.accounts SET doc=%s,rev=rev+1 WHERE id=%s RETURNING *',(Jsonb(doc),aid)).fetchone()
+            reply={'rev':row['rev'],'px':1,'trade':{}}
+            con.execute('INSERT INTO localro.writes VALUES(%s,%s,%s,%s)',(aid,wid,digest,Jsonb(reply)))
+            return reply
+        if action in ('enter','env','questions/decline'):return {'ok':True}
+        if action=='name':
+            name=b.get('name');cid=b.get('char')
+            if not isinstance(name,str) or not 1<=len(name)<=24 or not isinstance(cid,str):raise Reject('bad')
+            try:
+                con.execute('DELETE FROM localro.names WHERE account=%s AND character_id=%s',(aid,cid))
+                con.execute('INSERT INTO localro.names VALUES(%s,%s,%s)',(name.casefold(),aid,cid))
+            except psycopg.errors.UniqueViolation:raise Reject('nameTaken',409)
+            return {'ok':True}
+        if action=='run':
+            stage=b.get('stage');cid=b.get('char');key=b.get('key') or secrets.token_hex(10)
+            chars=json.loads(a['doc'].get('characters.v1','[]'))
+            if not isinstance(stage,str) or not any(c['id']==cid for c in chars):raise Reject('bad')
+            old=con.execute('SELECT * FROM localro.runs WHERE account=%s AND key=%s',(aid,key)).fetchone()
+            if old:
+                if old['stage']!=stage or old['character_id']!=cid or old['request']!=b:raise Reject('intent',409)
+                return {'run':old['id'],'cap':run_cap(stage,b)}
+            rid=secrets.token_urlsafe(24)
+            con.execute('INSERT INTO localro.runs(id,account,key,character_id,stage,request) VALUES(%s,%s,%s,%s,%s,%s)',(rid,aid,key,cid,stage,Jsonb(b)))
+            return {'run':rid,'inc':0,'cap':run_cap(stage,b)}
+        if action=='rare':return {'rare':False}
+        if action=='op':
+            op=b.get('op')
+            if op=='tick':return {'ok':True}
+            if op=='runstate':
+                r=con.execute('SELECT result FROM localro.runs WHERE account=%s AND key=%s',(aid,b.get('key'))).fetchone()
+                return {'s':'done' if r and r['result'] else 'open'}
+            if op=='loot':
+                r=con.execute('SELECT * FROM localro.runs WHERE account=%s AND key=%s FOR UPDATE',(aid,b.get('key'))).fetchone()
+                if not r:raise Reject('run',403)
+                intent=hashlib.sha256(json.dumps(b,sort_keys=True,separators=(',',':')).encode()).hexdigest()
+                if r['result'] and 'granted' in r['result']:
+                    if r['result'].get('intent')!=intent:raise Reject('intent',409)
+                    return save_reply(a)|{'granted':r['result']['granted'],'again':True}
+                validate_run(r,b)
+                result=native(a['doc'],b,r|{'cap':run_cap(r['stage'],r['request'])})
+                a=con.execute('UPDATE localro.accounts SET doc=%s,rev=rev+1 WHERE id=%s RETURNING *',(Jsonb(result['doc']),aid)).fetchone()
+                receipt={'granted':result['granted'],'intent':intent}
+                con.execute('UPDATE localro.runs SET result=%s WHERE id=%s',(Jsonb(receipt),r['id']))
+                return save_reply(a)|{'granted':result['granted']}
+            wid=b.get('wid')
+            if not isinstance(wid,str) or not re.fullmatch('[a-zA-Z0-9_-]{8,80}',wid):raise Reject('bad')
+            digest=hashlib.sha256(json.dumps(b,sort_keys=True,separators=(',',':')).encode()).hexdigest()
+            old=con.execute('SELECT digest,reply FROM localro.writes WHERE account=%s AND wid=%s',(aid,wid)).fetchone()
+            if old:
+                if old['digest']!=digest:raise Reject('intent',409)
+                return old['reply']
+            result=native(a['doc'],b)
+            a=con.execute('UPDATE localro.accounts SET doc=%s,rev=rev+1 WHERE id=%s RETURNING *',(Jsonb(result.pop('doc')),aid)).fetchone()
+            reply=save_reply(a)|result
+            con.execute('INSERT INTO localro.writes VALUES(%s,%s,%s,%s)',(aid,wid,digest,Jsonb(reply)))
+            return reply
+        if action=='mail':return {'mail':[],'unread':0,'pending':0}
+        if action.startswith('mail/'):return {'ok':True}
+        if action=='presets' or action.startswith('presets/'):
+            cid=b.get('char');chars=json.loads(a['doc'].get('characters.v1','[]'))
+            if not any(c['id']==cid for c in chars):raise Reject('missing',404)
+            key='presets:'+cid
+            row=con.execute('SELECT value FROM localro.services WHERE account=%s AND key=%s',(aid,key)).fetchone()
+            slots=row['value'] if row else [None]*10
+            if action=='presets':return {'presets':slots}
+            if action=='presets/forget':slots=[None]*10
+            else:
+                slot=b.get('slot')
+                if type(slot) is not int or not 0<=slot<10:raise Reject('bad')
+                if action=='presets/save':
+                    value=b.get('data')
+                    if value is not None and (not isinstance(value,dict) or len(json.dumps(value))>4096):raise Reject('tooBig')
+                    slots[slot]={'data':value,'name':slots[slot].get('name') if slots[slot] else None,'at':int(time.time()*1000)} if value is not None else None
+                elif action=='presets/rename':
+                    value=b.get('name')
+                    if not slots[slot] or value is not None and (not isinstance(value,str) or len(value)>40):raise Reject('bad')
+                    slots[slot]['name']=value
+                else:raise Reject('bad')
+            con.execute('INSERT INTO localro.services VALUES(%s,%s,%s) ON CONFLICT(account,key) DO UPDATE SET value=EXCLUDED.value',(aid,key,Jsonb(slots)))
+            return {'ok':True,'name':b.get('name')}
+        if action=='endless':return {k:v for k,v in native(a['doc'],{'op':'towerInfo','char':b.get('char')}).items() if k!='doc'}
+        if action.startswith('endless/'):
+            operation={'endless/upgrade':'towerUpgrade','endless/skills':'towerSkills','endless/floors/reset':'towerReset'}.get(action)
+            if not operation:raise Reject('bad')
+            wid=b.get('wid')
+            if not isinstance(wid,str) or not re.fullmatch('[a-zA-Z0-9_-]{8,80}',wid):raise Reject('bad')
+            digest=hashlib.sha256(json.dumps({'action':action,**b},sort_keys=True,separators=(',',':')).encode()).hexdigest()
+            old=con.execute('SELECT digest,reply FROM localro.writes WHERE account=%s AND wid=%s',(aid,wid)).fetchone()
+            if old:
+                if old['digest']!=digest:raise Reject('intent',409)
+                return old['reply']
+            result=native(a['doc'],b|{'op':operation})
+            row=con.execute('UPDATE localro.accounts SET doc=%s,rev=rev+1 WHERE id=%s RETURNING *',(Jsonb(result.pop('doc')),aid)).fetchone()
+            reply=save_reply(row)|result
+            con.execute('INSERT INTO localro.writes VALUES(%s,%s,%s,%s)',(aid,wid,digest,Jsonb(reply)))
+            return reply
+        if action=='ladder':return {'rows':[],'me':[],'season':'local'}
+        if action=='lobbies':return {'lobbies':[{'id':1,'n':1,'max':2000}]}
+        raise Reject('unsupported',501)
+
+def run_cap(stage,request):
+    if stage not in RULES['stages']:raise Reject('stage')
+    definition=RULES['stages'][stage]
+    mult=request.get('mult',1)
+    if type(mult) not in (int,float) or not math.isfinite(mult) or not 1<=mult<=20:raise Reject('bad')
+    return {'mob':max(4,math.ceil(4*mult)),'card':4,'boss':{RULES['monsters'][b['id']].get('group',b['id']):max(1,RULES['monsters'][b['id']].get('lootRolls',1)) for b in definition.get('bosses',[])}}
+
+def validate_run(run,body):
+    stage=RULES['stages'].get(run['stage'])
+    if not stage:raise Reject('stage')
+    seconds=body.get('secs');kills=body.get('kills')
+    if type(seconds) not in (int,float) or not math.isfinite(seconds) or not 0<=seconds<=stage.get('runLength',3600)+60 or not isinstance(kills,dict):raise Reject('bad')
+    elapsed=time.time()-run['started'].timestamp()
+    speed=run['request'].get('speed',1)
+    if type(speed) is not int or speed not in (1,2,3) or seconds>elapsed*speed+10:raise Reject('clock')
+    pool={m for w in stage.get('waves',[]) for m in w['pool']}|{b['id'] for b in stage.get('bosses',[])}
+    if any(m not in pool or type(n) is not int or n<0 for m,n in kills.items()):raise Reject('kills')
+    if sum(kills.values())>max(100,seconds*100):raise Reject('kills')
+
+async def api(request):
+    try:
+        origin=request.headers.get('Origin')
+        if origin and origin!=f'{request.scheme}://{request.host}':raise Reject('origin',403)
+        action=request.match_info['action']
+        if request.method not in ('GET','POST','PUT'):raise Reject('method',405)
+        if action in ('register','login'):
+            q=limits[request.remote];now=time.monotonic()
+            while q and q[0]<now-60:q.popleft()
+            if len(q)>=24:raise Reject('rate',429)
+            q.append(now)
+        b=dict(request.query) if request.method=='GET' else await request.json()
+        if not isinstance(b,dict):raise Reject('bad')
+        bounded(b)
+        value=await asyncio.to_thread(dispatch,request.method,action,b,request.headers.get('x-session',''))
+        return web.json_response(value,headers={'Cache-Control':'no-store'})
+    except Reject as e:return web.json_response(e.body,status=e.status)
+    except (ValueError,TypeError,KeyError,OverflowError):return web.json_response({'error':'bad'},status=400)
+    except Exception as e:
+        print(f'api_error stage={request.match_info.get("action")} type={type(e).__name__}',flush=True)
+        return web.json_response({'error':'server'},status=500)
+
+async def socket(request):
+    if request.query.get('endless')=='1':return await tower.websocket(request,connect,authenticate,Reject)
+    ws=web.WebSocketResponse(max_msg_size=32768,heartbeat=30)
+    await ws.prepare(request)
+    uid=None
+    async for msg in ws:
+        if msg.type!=WSMsgType.TEXT:continue
+        try:
+            data=json.loads(msg.data);bounded(data)
+            if uid is None:
+                if data.get('t')!='hello':await ws.close(code=1008);break
+                def auth():
+                    with connect() as con:return authenticate(con,data.get('token',''))['id']
+                uid=await asyncio.to_thread(auth)
+                await ws.send_json({'t':'welcome','id':str(uid),'players':[],'channel':1})
+                await ws.send_json({'t':'friends','list':[],'asks':[]})
+            elif data.get('t')=='channels':await ws.send_json({'t':'channels','c':[{'id':1,'n':1}],'me':1})
+        except (ValueError,Reject):await ws.close(code=1008);break
+    return ws
+
+async def index(request):return web.FileResponse(ROOT/'client/index.html')
+
+def main():
+    with connect() as con:con.execute((ROOT/'standalone-schema.sql').read_text('utf8'))
+    app=web.Application(client_max_size=8*1024*1024)
+    app.router.add_route('*','/api/{action:.*}',api)
+    app.router.add_get('/ws',socket)
+    app.router.add_get('/ws-run',socket)
+    app.router.add_get('/',index)
+    app.router.add_static('/',ROOT/'client',show_index=False)
+    web.run_app(app,host='0.0.0.0',port=8786,access_log=None)
+
+if __name__=='__main__':main()
