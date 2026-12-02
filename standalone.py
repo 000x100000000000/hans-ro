@@ -21,6 +21,7 @@ from psycopg.types.json import Jsonb
 ROOT=Path(__file__).resolve().parent
 DSN=os.environ['DATABASE_URL']
 BUILD='9742f92f6'
+LOCAL_VERSION='second-jobs-1'
 limits=defaultdict(deque)
 RULES=json.loads((ROOT/'client/rules.json').read_text('utf8'))
 
@@ -105,11 +106,19 @@ def authenticate(con,token):
     digest=hashlib.sha256(token.encode()).hexdigest()
     row=con.execute('SELECT a.* FROM localro.accounts a JOIN localro.sessions s ON s.account=a.id WHERE s.token=%s AND s.expires>now() FOR UPDATE OF a',(digest,)).fetchone()
     if not row: raise Reject('session',401)
-    return row
+    return upgrade_second_jobs(con,row)
+
+def upgrade_second_jobs(con,a):
+    chars=json.loads(a['doc'].get('characters.v1','[]'))
+    if not any(c.get('promotion') and c.get('jobLevel',0)>=50 for c in chars):return a
+    result=native(a['doc'],{'op':'secondJobsMigrate'})
+    if not result['changed']:return a
+    con.execute('INSERT INTO localro.migrations(account,version,before_doc) VALUES(%s,%s,%s) ON CONFLICT DO NOTHING',(a['id'],LOCAL_VERSION,Jsonb(a['doc'])))
+    return con.execute('UPDATE localro.accounts SET doc=%s,rev=rev+1 WHERE id=%s RETURNING *',(Jsonb(result['doc']),a['id'])).fetchone()
 
 def dispatch(method,action,b,token):
     with connect() as con:
-        if action=='health': return {'ok':True,'build':BUILD,'database':'PostgreSQL','version':con.execute('SHOW server_version').fetchone()['server_version']}
+        if action=='health': return {'ok':True,'build':BUILD,'localVersion':LOCAL_VERSION,'database':'PostgreSQL','version':con.execute('SHOW server_version').fetchone()['server_version']}
         if action in ('register','login'):
             name=b.get('name','');password=b.get('password','')
             if not isinstance(name,str) or not re.fullmatch(r'\w{3,16}',name) or not isinstance(password,str) or not 8<=len(password)<=128: raise Reject('bad')
@@ -118,9 +127,11 @@ def dispatch(method,action,b,token):
                 try: a=con.execute('INSERT INTO localro.accounts(name,password_hash,doc) VALUES(%s,%s,%s) RETURNING *',(name,password_hash(password),Jsonb(doc))).fetchone()
                 except psycopg.errors.UniqueViolation: raise Reject('nameTaken',409)
             else:
-                a=con.execute('SELECT * FROM localro.accounts WHERE lower(name)=lower(%s)',(name,)).fetchone()
+                a=con.execute('SELECT * FROM localro.accounts WHERE lower(name)=lower(%s) FOR UPDATE',(name,)).fetchone()
                 saved=a['password_hash'] if a else '0'*32+':'+'0'*128
                 if not hmac.compare_digest(saved,password_hash(password,saved.split(':')[0])) or not a: raise Reject('credentials',401)
+            if action=='register':native({}, {'op':'secondJobsValidate','next':doc})
+            a=upgrade_second_jobs(con,a)
             raw=secrets.token_urlsafe(32)
             con.execute('INSERT INTO localro.sessions(token,account) VALUES(%s,%s)',(hashlib.sha256(raw.encode()).hexdigest(),a['id']))
             return save_reply(a)|{'token':raw}
@@ -147,6 +158,19 @@ def dispatch(method,action,b,token):
                     else: doc[k]=v
                 valid_doc(doc)
             validate_projection(a['doc'],doc)
+            proof=None
+            if b.get('run'):
+                if not isinstance(b['run'],str) or not 1<=len(b['run'])<=80:raise Reject('bad')
+                proof=con.execute('SELECT * FROM localro.runs WHERE id=%s AND account=%s',(b['run'],aid)).fetchone()
+            elif isinstance(b.get('rk'),dict):
+                if not isinstance(b['rk'].get('key'),str) or not 1<=len(b['rk']['key'])<=80:raise Reject('bad')
+                proof=con.execute('SELECT * FROM localro.runs WHERE key=%s AND account=%s',(b['rk'].get('key'),aid)).fetchone()
+            native(a['doc'],{'op':'secondJobsValidate','next':doc,'castle':bool(proof and proof['stage']=='prt_castle'),'growth':bool(proof)})
+            before_chars={c['id']:c for c in json.loads(a['doc'].get('characters.v1','[]'))}
+            for character in json.loads(doc.get('characters.v1','[]')):
+                before=before_chars.get(character['id'])
+                if before and before['job']!=character['job']:
+                    con.execute('INSERT INTO localro.migrations(account,version,before_doc) VALUES(%s,%s,%s) ON CONFLICT DO NOTHING',(aid,LOCAL_VERSION+':'+character['id'],Jsonb(a['doc'])))
             if b.get('run'):
                 run=con.execute('SELECT * FROM localro.runs WHERE id=%s AND account=%s FOR UPDATE',(b['run'],aid)).fetchone()
                 if not run: raise Reject('run',403)

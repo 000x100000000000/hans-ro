@@ -1,5 +1,11 @@
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
+if (Get-Command py -ErrorAction SilentlyContinue) {
+    py -3 -X utf8 scripts/prepare-client.py
+    if ($LASTEXITCODE -ne 0) { throw 'Client preparation failed' }
+} else {
+    throw 'Python launcher (py -3) is required to prepare the preserved client'
+}
 if (-not (Test-Path -LiteralPath '.env')) {
     $bytes = New-Object byte[] 32
     [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)

@@ -1,5 +1,63 @@
 // Runs only in the server-side Node process, using the preserved build's rules.
+export function nativeSecondJobLoadout(doc,id) {
+  ng(1);Fu(doc);
+  const c=js().find(c=>c.id===id);if(!c)throw new Error('missing');
+  const loadout=hg(c);
+  return {job:c.job,classId:Bc(c).id,rank:Bc(c).rank,learned:loadout.learned,starts:loadout.starts,jobLevel:c.jobLevel,castle:Km(c,We.findIndex(s=>s.id==='prt_castle'),1e6)};
+}
+export function nativeSecondJobCastleSettlement(doc,id,job) {
+  ng(1);Fu(doc);const c=js().find(c=>c.id===id);
+  if(!Ew(c,job)||c.job!==Ie(job).base)throw new Error('bad');
+  const result=qw(c,{stage:'prt_castle',win:true,mvps:['high_orc'],time:90,kills:1,level:1,baseExp:0,jobExp:100,loot:[],cards:[],eggs:[]});
+  return {doc:Wc(),result};
+}
 export function nativeTransaction(doc, b, run=null) {
+  if(b.op==='secondJobsMigrate') {
+    const next=structuredClone(doc),chars=JSON.parse(next['characters.v1']??'[]'),changed=[];
+    for(const c of chars)if(localActivateSecond(c))changed.push(c.id);
+    if(changed.length)next['characters.v1']=JSON.stringify(chars);
+    return {doc:next,changed};
+  }
+  if(b.op==='secondJobsValidate') {
+    const before=new Map(JSON.parse(doc['characters.v1']??'[]').map(c=>[c.id,c]));
+    const canonical=v=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):Array.isArray(v)?v.map(canonical):v;
+    const same=(a,b)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b));
+    const fail=()=>{throw new Error('bad')};
+    for(const c of JSON.parse(b.next['characters.v1']??'[]')) {
+      const old=before.get(c.id),definition=Ie(c.job);
+      if(definition.id!==c.job)fail();
+      if(!old){if(definition.rank>=2||c.promotion||c.localSecondJob)fail();continue;}
+      if(c.job!==old.job) {
+        const expected=structuredClone(old);
+        if(!expected.promotion){
+          if(!b.castle||definition.base!==old.job||!c.stagesCleared?.includes('prt_castle'))fail();
+          expected.promotion=c.job;
+        }
+        if(!localActivateSecond(expected)||!same(c.localSecondJob,expected.localSecondJob)||c.job!==expected.job||c.jobLevel!==1||c.jobExp!==0||!same(c.talents,old.talents))fail();
+      }else if(!same(c.localSecondJob,old.localSecondJob))fail();
+      if(c.promotion!==old.promotion&&c.promotion)fail();
+      if(definition.rank>=2) {
+        if(c.promotion||!Number.isInteger(c.jobLevel)||c.jobLevel<1||c.jobLevel>Wi(c.job)||!Number.isFinite(c.jobExp)||c.jobExp<0)fail();
+        if(c.job===old.job&&!b.growth&&(c.jobLevel!==old.jobLevel||c.jobExp!==old.jobExp))fail();
+        if(c.spec!==undefined&&(!Number.isInteger(c.spec)||c.spec<0||c.spec>2))fail();
+        // Changing a selected specialization requires the paid authoritative op.
+        if(old.spec!==undefined&&c.spec!==old.spec)fail();
+        for(const [id,rank] of Object.entries(c.talents??{})) {
+          const t=It[id];
+          if(!t||!ao(c.job).includes(t.job)||!Number.isInteger(rank)||rank<1||rank>t.maxRank||(t.job===c.job&&(c.spec===undefined||c.spec!==t.branch)))fail();
+        }
+        const baseTalents=talents=>Object.fromEntries(Object.entries(talents??{}).filter(([id])=>It[id]?.job!==c.job));
+        // Captured first-job saves may contain legacy prerequisites that the
+        // current build no longer accepts. Preserve unchanged inherited nodes;
+        // validate all newly allocated second-job nodes under current rules.
+        const dependencies=same(baseTalents(c.talents),baseTalents(old.talents))
+          ?qL(Object.fromEntries(Object.entries(c.talents).filter(([id])=>It[id]?.job===c.job)))
+          :qL(c.talents);
+        if(PL(c.job,c.jobLevel,c.talents)||!dependencies)fail();
+      }
+    }
+    return {ok:true};
+  }
   ng(1);Fu(doc);
   const a=Pt(), chars=js();
   const fail=(code='bad')=>{throw new Error(code)};
@@ -9,6 +67,13 @@ export function nativeTransaction(doc, b, run=null) {
   const pay=amount=>{if(!Number.isSafeInteger(amount)||amount<0||a.kafra<amount)fail('missing');a.kafra-=amount;};
   let result={};
   switch(b.op){
+    case 'secondSpecReset': {
+      const c=character(b.char);
+      if(Ie(c.job).rank!==2||c.spec===undefined)fail('missing');
+      pay(wb);
+      for(const id of Object.keys(c.talents))if(It[id]?.job===c.job)delete c.talents[id];
+      delete c.spec;io(c);break;
+    }
     case 'towerInfo': {
       const c=character(b.char);result={progress:Xn(c),max:Uc(c),eligible:Au(c),verified:{level:c.level,jobLevel:c.jobLevel,mvps:c.mvpsDefeated??[],promotion:c.promotion??null}};break;
     }
@@ -30,7 +95,7 @@ export function nativeTransaction(doc, b, run=null) {
     }
     case 'buyWeapon': {
       const c=character(b.char),id=integer(b.id,1,1000000),def=Ae[id];
-      if(!def?.starter||def.slot!=='weapon'||!def.jobs?.includes(c.job))fail();
+      if(!def?.starter||def.slot!=='weapon'||!Ao(c,def))fail();
       pay(xl);a.inventory.push({...Eh(id,def.cardSlots),owner:c.id,isNew:true});break;
     }
     case 'refine': {

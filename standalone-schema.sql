@@ -9,6 +9,13 @@ CREATE TABLE IF NOT EXISTS localro.accounts (
  created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE UNIQUE INDEX IF NOT EXISTS account_name ON localro.accounts(lower(name));
+CREATE TABLE IF NOT EXISTS localro.migrations (
+ account bigint NOT NULL REFERENCES localro.accounts(id),
+ version text NOT NULL,
+ before_doc jsonb NOT NULL,
+ created_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(account,version)
+);
 CREATE TABLE IF NOT EXISTS localro.sessions (
  token text PRIMARY KEY,
  account bigint NOT NULL REFERENCES localro.accounts(id),
