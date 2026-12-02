@@ -19,6 +19,25 @@
 **驗證邊界：**實際瀏覽器戰鬥驗收為巫師；其他二轉職業已做規則、素材及技能建構檢查，尚未逐職業長局施放驗收。城堡已驗原生結算與 HTTP 契約，未重跑整段城堡瀏覽器劇情。塔、多人社交及隱藏掉率等基線限制仍存在。
 **漏測與修復：**初版隔離 fixture 沒有原存檔的不合法一轉舊前置，導致整份保存遭拒；已在 `test_01` 的十字軍 fixture 加入原始形態，`test_02` 必須同時保存其他角色後通過。轉職只測手寫結算無法捕捉 `Ew→qw→io` 的 Job 重置時序，已增加 14 職實際原生函式鏈案例。錯誤型別的 run ID 曾觸發資料庫 500，已於查詢前驗證型別／長度，`test_06` 覆蓋拒絕案例。
 **回復與觀測：**保留每次遷移前的私有資料庫快照及 Git 修改前版本。回復需停止寫入、檢查遷移後新增進度，再在隔離資料庫演練；不得整批覆蓋玩家新進度。記錄版本、案例、錯誤碼，不記完整存檔與憑證。
+## 角色搬家工具：資料鏈與驗收
+**讀寫鏈：**`tools/character-transfer/export-official.js` 僅在 HTTPS 官方網域執行，使用目前登入 session 讀取 `/api/save`，只打包 name、doc、來源時間及 SHA-256，下載後不把登入憑證交給本機。`transfer_archive.py:parse_archive` 共用解析／格式、大小、層數、有限數值、重複 ID、現有物品／職業與校驗檢查；預覽不寫資料庫。校驗只用於發現檔案損毀，不是官方簽章驗證。
+**匯入權威：**`Move-Coffee.cmd` 啟動短期 `scripts/transfer-ui.py:TransferServer`，僅綁 127.0.0.1 動態 port；POST 同時驗 Host、Origin 與每次啟動的隨機 token。token 只透過頁面 fragment 傳遞，不放 URL query、普通日誌或 localStorage。頁面重整需重新啟動。匯入前將清除頂層登入資訊的 archive 寫到 `var/transfers/`，fsync 後以 hard link 原子發佈、不覆寫既有備份。
+**交易與重送：**本機 helper 以固定命令、stdin JSON 呼叫 Docker 中 `scripts/import-save.py:import_account`；帳號 INSERT 和 `localro.services` 的 `transfer:<wid>` 收據同一 PostgreSQL 交易提交。帳號名唯一索引保護並發；同 ID、存檔 digest 與相同密碼可查回收據；不同意圖或既有帳號均拒絕。密碼只經 stdin，資料庫儲存 scrypt hash，不寫備份或命令列。沿用舊 password_hash envelope 的管理腳本相容入口。
+**客戶端與回復：**`app.js` 用 textContent 呈現角色，避免檔案內文字成為 HTML；預覽 generation 防止舊回覆覆蓋新檔。匯入 pending 鎖定這份操作，未知結果保留 wid 重試；成功清除密碼。只建立新帳號，不提供合併／覆蓋；回復不需修改既有玩家，可保留新帳號及原檔供核對。登入後二轉遷移沿用既有交易與 before_doc 快照。
+| 案例 | 最小入口／資料庫 | 結果 |
+|---|---|---|
+| 預覽、校驗、格式／重複 ID／不支援職業／非有限值拒絕 | `test-transfer.py:test_01` | PASS |
+| 匯入、正式登入、GET save 比對、備份移除 token／recovery | `test_02`，隔離 PostgreSQL 真交易 | PASS |
+| 同 ID 重送、不同密碼與同名帳號拒絕 | `test_03` | PASS |
+| 並發同 ID 僅提交一次；不同 ID 不覆蓋 | `test_04`／`test_05` | PASS |
+| Host／Origin／token、密碼與 CSP 邊界 | `test_06` | PASS |
+| 官網書籤成功與錯誤網域／無登入／guest／401／403／壞回覆 | `test-transfer-exporter.mjs`，成功＋6 拒絕案例 | PASS |
+| 實際官網測試帳號讀檔→本機隔離帳號→登入 | 最新 build 7e733d390；1 角色、75 物品、6 documents；登入前原檔與遷移快照一致 | PASS |
+| 搬家頁預覽→確認表單→成功→遊戲登入角色列表 | 瀏覽器合成 QA File 觸發標準 input change，真 HTTP／PostgreSQL | PASS |
+**命令與限制：**`py -3 -X utf8 scripts/test-transfer.py` 6 案例於 10.178 秒完成；`node scripts/test-transfer-exporter.mjs` 成功＋6 拒絕案例。實際官網匯出已讀到有效存檔及下載 Blob，校驗通過；原生選檔對話框的自動上傳受瀏覽器工具 workspace 路徑權限限制，改以合成 QA File 驗證網頁選檔後流程，沒有宣稱已自動操作原生對話框或書籤列拖放。資料庫缺環境或 timeout 不算 PASS。測試不寫入使用者主帳號。
+**部署與觀測：**先重建 Docker image，讓新版 `scripts/import-save.py` 和 `transfer_archive.py` 同步；再用 `Move-Coffee.cmd` 開本機工具。主遊戲不增加任何管理接口。保留前版 Git；匯入失敗以有限錯誤訊息顯示，不輸出 payload、密碼、session。原有角色檔／volume 不刪除。此門檻仍由執行代理落實，尚無 CI。
 ## 修改紀錄
+- 2026-12-02：新增獨立 `咖啡RO_玩家搬家教學.html`，採 ASD-STE100 程序組織原則，含 28 個中文步驟、Windows／Mac 對應官方 Docker／Python 安裝入口、預期結果及排錯。`scripts/build-player-guide.py` 從已擷取的 `docs/player-guide/images/transfer-tool.png` 產生單檔離線文件；不依賴外部圖片、字型或 script。28 步、anchors、內嵌圖片、連結／檔案路徑及 JS 語法已檢查。Windows 畫面工具因無法確定當前網址而停止，未繞過；完整逐步截圖與最終響應式視覺檢查待補。現有三個圖片視角皆來自同一張真實工具截圖，不宣稱三次實拍。Mac `.command` 新增且通過 Bash 語法檢查，沒有 Mac 實機測試結果。未執行安裝程式重裝 Docker／Python。
+- 2026-12-02：新增 `Move-Coffee.cmd`、`scripts/transfer-ui.py` 及 `tools/character-transfer/`，提供官網匯出書籤、本機檔案預覽與新帳號匯入；使用手冊為 `CHARACTER-TRANSFER.md`。
 - 2026-12-02：保存可玩基線與待驗收事項；依使用者指示暫停塔，開始二轉接通。矩陣是執行規範，尚未接入 CI。
 - 2026-12-02：接通原版 14 個二轉職業、專精、技能池與原子重置；保留遷移前資料。共同規範來源為本對話的 AGENTS.md，未修改共用規範，因此無安裝副本同步變更。
