@@ -3,10 +3,13 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const crypto=require('node:crypto');
+const {execFileSync}=require('node:child_process');
 const {chromium}=require('../var/qa/node_modules/playwright');
 const root=path.resolve(__dirname,'..');
 const url=process.env.COFFEE_UI_URL;
 assert.ok(url&&process.env.COFFEE_ISOLATED_TEST==='1','Disposable deployment required');
+const mode=process.argv[2]||'retry';
+assert.ok(['retry','gacha','ordering'].includes(mode),'Unknown test case');
 
 (async()=>{
   const browser=await chromium.launch({channel:'chrome',headless:true});
@@ -20,7 +23,7 @@ assert.ok(url&&process.env.COFFEE_ISOLATED_TEST==='1','Disposable deployment req
     // Export existing functions solely to drive their genuine builder/response path.
     await page.route('**/build/main-BhDiOjbR.js',route=>route.fulfill({contentType:'text/javascript',body:
       fs.readFileSync(path.join(root,'client/build/main-BhDiOjbR.js'),'utf8')+
-      '\nexport const saveRetryQA={read:Wc,write:Fu,save:Ys,refresh:ml,logout:Zo,apply:Qo,account:()=>se.id,pending:()=>typeof localSaveRetry!=="undefined"&&!!localSaveRetry,meta:()=>Wt(se.id),token:()=>se.token};\n'}));
+      '\nexport const saveRetryQA={read:Wc,write:Fu,save:Ys,refresh:ml,logout:Zo,apply:Qo,gacha:oT,roll:wB,balls:()=>Dc,sell:xB,account:()=>se.id,pending:()=>typeof localSaveRetry!=="undefined"&&!!localSaveRetry,meta:()=>Wt(se.id),token:()=>se.token};\n'}));
     const name='saveqa'+crypto.randomBytes(4).toString('hex'),password=crypto.randomBytes(16).toString('hex');
     const fixture=JSON.parse(fs.readFileSync(path.join(root,'var/starter-projections.json'),'utf8'))[0].after;
     const registered=await page.request.post(new URL('/api/register',url).href,{data:{name,password,doc:fixture}});
@@ -35,6 +38,95 @@ assert.ok(url&&process.env.COFFEE_ISOLATED_TEST==='1','Disposable deployment req
     const change=async value=>page.evaluate(value=>{const doc=saveQA.read();doc['run.v1.save-retry-qa']=JSON.stringify({value});saveQA.write(doc)},value);
     const save=()=>page.evaluate(()=>saveQA.save());
     const initial=await state();
+    if(mode==='gacha'){
+      const container=process.env.COFFEE_QA_CONTAINER;
+      assert.match(container||'',/^coffee-order-qa-[a-f0-9]{8}-web$/,'Isolated fixture container required');
+      const currency=await page.evaluate(()=>saveQA.balls()[0]);
+      const registeredBody=await registered.json();
+      const seed=`import os,sys,json,re
+from standalone import connect
+from psycopg.types.json import Jsonb
+assert os.environ.get('COFFEE_ISOLATED_TEST')=='1'
+aid=int(sys.argv[1]);name=sys.argv[2];currency=sys.argv[3]
+assert re.fullmatch(r'saveqa[0-9a-f]{8}',name)
+with connect() as con:
+ a=con.execute('SELECT * FROM localro.accounts WHERE id=%s AND name=%s FOR UPDATE',(aid,name)).fetchone()
+ assert a and a['rev']==0
+ doc=a['doc'];account=json.loads(doc['account.v1']);assert not account['materials'];account['materials'][currency]=3;doc['account.v1']=json.dumps(account)
+ con.execute('UPDATE localro.accounts SET doc=%s,rev=rev+1 WHERE id=%s',(Jsonb(doc),aid))
+`;
+      execFileSync('docker',['exec',container,'python','-c',seed,String(registeredBody.id),name,String(currency)]);
+      await page.evaluate(()=>saveQA.refresh());const funded=await state();
+      for(let i=0;i<3;i++)await page.evaluate(()=>saveQA.gacha());
+      assert.equal((await state()).rev,funded.rev,'Viewing gacha status must not write a new save revision');
+      assert.deepEqual((await state()).doc,funded.doc);
+      let intent;
+      page.on('request',r=>{if(r.url().endsWith('/api/op')){const body=r.postDataJSON();if(body.op==='gacha'&&'ball' in body)intent=body}});
+      await page.evaluate(()=>saveQA.roll(0,JSON.parse(saveQA.read()['characters.v1'])[0].id,1));
+      const drawn=await state();assert.equal(drawn.rev,funded.rev+1);
+      assert.equal(JSON.parse(drawn.doc['account.v1']).materials[String(currency)],2,'Ball index zero must remain a paid draw');
+      const replay=await page.evaluate(async body=>{const r=await fetch('/api/op',{method:'POST',headers:{'content-type':'application/json','x-session':saveQA.token()},body:JSON.stringify(body)});return {status:r.status,body:await r.json()}},intent);
+      assert.equal(replay.status,200);assert.equal((await state()).rev,drawn.rev);assert.deepEqual((await state()).doc,drawn.doc);
+      const invalid=await page.evaluate(async()=>{const r=await fetch('/api/op',{method:'POST',headers:{'content-type':'application/json','x-session':saveQA.token()},body:JSON.stringify({op:'gacha',ball:null,wid:crypto.randomUUID()})});return r.status});
+      assert.equal(invalid,400);assert.equal((await state()).rev,drawn.rev);
+      await change('after-gacha');await save();
+      assert.equal((await state()).rev,drawn.rev+1);
+      assert.equal(dialogs.length,0);
+      assert.equal(errors.length,0);
+      console.log('PASS: three readonly gacha status calls, genuine paid ball-zero draw, exact receipt replay, invalid null rejection, subsequent browser save');
+      await context.close();return;
+    }
+    if(mode==='ordering'){
+      let release,entered;
+      const gate=new Promise(resolve=>release=resolve),reached=new Promise(resolve=>entered=resolve);
+      let held=false;
+      await page.route('**/api/save',async route=>{
+        if(route.request().method()!=='GET'||held)return route.continue();
+        held=true;const response=await route.fetch(),body=await response.body();entered();await gate;return route.fulfill({response,body});
+      });
+      const refresh=page.evaluate(()=>saveQA.refresh());await reached;
+      await change('newer-than-get');await save();const saved=await state();
+      assert.equal(saved.rev,initial.rev+1);release();await refresh;
+      assert.equal(await page.evaluate(()=>saveQA.meta().rev),saved.rev,'Delayed GET must not roll back the confirmed revision');
+      assert.equal(await page.evaluate(()=>JSON.parse(saveQA.read()['run.v1.save-retry-qa']).value),'newer-than-get');
+      await page.unroute('**/api/save');await change('after-stale-get');await save();
+      assert.equal(dialogs.length,0);
+      // Sell two different items through the genuine transaction builder and
+      // release its first committed reply after the second reply has arrived.
+      await page.evaluate(()=>{const doc=saveQA.read(),chars=JSON.parse(doc['characters.v1']);chars[0].equipped={};doc['characters.v1']=JSON.stringify(chars);saveQA.write(doc)});
+      await save();const beforeOps=await state();
+      const oldAccount=JSON.parse(beforeOps.doc['account.v1']);
+      const uids=oldAccount.inventory.slice(0,2).map(item=>item.uid);assert.equal(uids.length,2);
+      let releaseOp,enteredOp,firstIntent;
+      const opGate=new Promise(resolve=>releaseOp=resolve),opReached=new Promise(resolve=>enteredOp=resolve);
+      let heldOp=false;
+      await page.route('**/api/op',async route=>{
+        const body=route.request().postDataJSON();
+        if(body.op!=='sell'||heldOp)return route.continue();
+        heldOp=true;firstIntent=body;const response=await route.fetch(),bytes=await response.body();
+        assert.equal(response.status(),200);enteredOp();await opGate;return route.fulfill({response,body:bytes});
+      });
+      const first=page.evaluate(uid=>saveQA.sell([uid],[]),uids[0]);await opReached;
+      const secondGain=await page.evaluate(uid=>saveQA.sell([uid],[]),uids[1]);
+      const afterOps=await state();assert.equal(afterOps.rev,beforeOps.rev+2);
+      releaseOp();const firstGain=await first;
+      assert.equal(await page.evaluate(()=>saveQA.meta().rev),afterOps.rev,'Delayed transaction reply must not roll back another confirmed write');
+      assert.deepEqual(await page.evaluate(()=>saveQA.read()),afterOps.doc);
+      const account=JSON.parse(afterOps.doc['account.v1']);
+      assert.ok(uids.every(uid=>!account.inventory.some(item=>item.uid===uid)));
+      assert.equal(account.kafra,oldAccount.kafra+firstGain+secondGain);
+      await page.unroute('**/api/op');
+      const replay=await page.evaluate(async body=>{const r=await fetch('/api/op',{method:'POST',headers:{'content-type':'application/json','x-session':saveQA.token()},body:JSON.stringify(body)});return {status:r.status,body:await r.json()}},firstIntent);
+      assert.equal(replay.status,200);assert.equal(replay.body.gained,firstGain);
+      assert.equal((await state()).rev,afterOps.rev);assert.deepEqual((await state()).doc,afterOps.doc);
+      await change('after-stale-op');await save();
+      assert.equal((await state()).rev,afterOps.rev+1);assert.equal(dialogs.length,0);assert.equal(errors.length,0);
+      await page.reload();await page.evaluate(async()=>{window.saveQA=(await import('/build/main-BhDiOjbR.js')).saveRetryQA});
+      await page.waitForFunction(()=>{try{return JSON.parse(saveQA.read()['run.v1.save-retry-qa']).value==='after-stale-op'}catch{return false}});
+      assert.equal(JSON.parse((await state()).doc['account.v1']).kafra,account.kafra);
+      console.log('PASS: delayed real GET and two real sell replies, monotonic revision/items/currency, exact receipt replay, save and reconnect');
+      await context.close();return;
+    }
     let fault='after-commit';
     await page.route('**/api/save',async route=>{
       if(route.request().method()!=='PUT')return route.continue();

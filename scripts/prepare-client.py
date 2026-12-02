@@ -24,6 +24,11 @@ patch_once('jobLevelsGained:a.jobLevel-r', 'jobLevelsGained:Math.max(0,a.jobLeve
 patch_once('talentPoints:rk(a.jobLevel)-rk(r)', 'talentPoints:Math.max(0,rk(a.jobLevel)-rk(r))')
 patch_once('return t!=null&&t.promotion?Ta(Ie(t.promotion),t.look.gender):null', 'const job=t?.promotion??(this.g.classDef.rank===2?this.g.classDef.id:null);return job?Ta(Ie(job),t.look.gender):null')
 patch_once('if(t.reward&&!a.promotion&&', 'if(t.reward&&!localSecondJobId(a)&&')
+# GETs and transaction receipts can finish out of order just like save replies.
+patch_once('function Qo(a,e,t){return(se==null?void 0:se.id)!==a?!1:',
+           'function Qo(a,e,t){return(se==null?void 0:se.id)!==a||!Number.isSafeInteger(e)||e<0||e<Wt(a).rev?!1:')
+patch_once('if(y.status===409&&(wd=[]),y.status===409){',
+           'if(y.status===409&&(wd=[]),y.status===409){console.warn("coffee-save-conflict",{version:"save-order-2",code:y.code,wid:f.wid,baseRev:f.rev,localRev:Wt(t.id).rev,serverRev:y.body.rev});')
 # Keep the entire original save intent when delivery has an unknown result.
 # Replaying the existing receipt is safe; a new wid with its old revision is not.
 patch_once('let vd=null,Xw=!1,wd=[];', 'let vd=null,Xw=!1,wd=[],localSaveRetry=null;')
