@@ -19,7 +19,8 @@ try {
   const {doc,body,run}=JSON.parse(Buffer.concat(chunks).toString('utf8'));
   const m=await import('../native-engine.mjs');
   const result=m.nativeTransaction(doc,body,run);
-  process.stdout.write(JSON.stringify(result));
+  // On Linux a pipe write is asynchronous; exiting early truncates large saves.
+  await new Promise((resolve,reject)=>process.stdout.write(JSON.stringify(result),error=>error?reject(error):resolve()));
   process.exit(0);
 }catch(e){
   process.stderr.write(['bad','missing','unsupported'].includes(e.message)?e.message:'native');
