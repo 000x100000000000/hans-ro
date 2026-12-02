@@ -42,6 +42,10 @@ patch_once('}).catch(y=>{if(se===t&&(!(y instanceof Ot)||y.status>=500)',
 patch_once('}).finally(()=>vd=null),vd}', '}).finally(()=>vd=null);localSaveRetry=localSend;return localSend()}')
 patch_once('function pf(a){', 'function pf(a){localSaveRetry=null;')
 patch_once('function Zo(){', 'function Zo(){localSaveRetry=null;')
+patch_once('if(s instanceof Ot&&s.status<500&&s.status!==429)return nh(a.key),mB',
+           'if(s instanceof Ot&&s.status<500&&s.status!==429){const code=["clock","kills","bad","run","session","intent","authority"].includes(s.code)?s.code:"rejected";console.warn("coffee-loot-rejected",{version:"loot-summons-1",code});return nh(a.key),{...mB,localError:code}}')
+patch_once('function u4(a){var n;const e=document.getElementById("go-server-loot");if(!e)return;',
+           'function u4(a){var n;const e=document.getElementById("go-server-loot");if(!e)return;if(a?.localError){e.textContent="戰利品結算未完成（"+a.localError+"）。請保留此錯誤代碼並更新遊戲。";return;}')
 patch_once('async function ml(){if(!se)return;const a=se,e=await et("GET","save");',
            'async function ml(){if(!se)return;if(localSaveRetry){await Ys(!0);if(localSaveRetry)return;}const a=se,e=await et("GET","save");')
 # The tower is deferred, but eligibility still recognizes an actual second job.

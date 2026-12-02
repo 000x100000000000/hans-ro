@@ -1,4 +1,18 @@
 // Runs only in the server-side Node process, using the preserved build's rules.
+export function nativeRunMonsterPool(stageId) {
+  const stage=St[stageId];if(!stage)throw new Error('bad');
+  const pool=new Set([...stage.waves.flatMap(w=>w.pool),...stage.bosses.map(b=>b.id)]);
+  // Summon targets are registered by the original skill constructors (Kt/Lg).
+  // Iterate the closure so summons that summon other monsters are also covered.
+  for(const mob of pool)for(const action of [...Sc[mob]??[],...WF[mob]??[],...w1[mob]??[]]) {
+    const targets=_h.get(action.run);
+    for(const target of Array.isArray(targets)?targets:targets?[targets]:[]) {
+      if(!Xe[target])throw new Error('bad');
+      pool.add(target);
+    }
+  }
+  return pool;
+}
 export function nativeSecondJobLoadout(doc,id) {
   ng(1);Fu(doc);
   const c=js().find(c=>c.id===id);if(!c)throw new Error('missing');
@@ -204,6 +218,8 @@ export function nativeTransaction(doc, b, run=null) {
     case 'loot': {
       if(!run)fail();const stage=St[run.stage],c=character(run.character_id);
       const kills=b.kills??{},counts=b.dr??{},granted={gear:[],cards:[],eggs:[]};
+      const pool=nativeRunMonsterPool(run.stage);
+      for(const [mob,count] of Object.entries(kills))if(!pool.has(mob)||!Number.isSafeInteger(count)||count<0)fail();
       let normal=0,cards=0;
       const cap=run.cap;
       for(const [mob,values] of Object.entries(counts)){
