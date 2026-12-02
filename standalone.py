@@ -68,8 +68,12 @@ def valid_doc(doc):
             if len(ids)!=len(parsed) or len(set(ids))!=len(ids): raise Reject('bad')
     return doc
 
+def client_reply(value):
+    # The equipment UI reads uids even when no trading is available locally.
+    return value|{'px':1,'trade':{'uids':[],'bound':[],'cards':{},'ores':{},'kafra':0}}
+
 def save_reply(account):
-    return {k:account[k] for k in ('id','name','rev','doc','recovery')}|{'px':1,'trade':{},'pending':[]}
+    return client_reply({k:account[k] for k in ('id','name','rev','doc','recovery')})|{'pending':[]}
 
 def validate_projection(old_doc,new_doc):
     old=json.loads(old_doc.get('account.v1','{}'));new=json.loads(new_doc.get('account.v1','{}'))
@@ -146,7 +150,7 @@ def dispatch(method,action,b,token):
             old=con.execute('SELECT digest,reply FROM localro.writes WHERE account=%s AND wid=%s',(aid,wid)).fetchone()
             if old:
                 if old['digest']!=digest: raise Reject('intent',409)
-                return old['reply']
+                return client_reply(old['reply'])
             if b.get('rev')!=a['rev']: raise Reject('conflict',409,rev=a['rev'],doc=a['doc'])
             if 'doc' in b: doc=valid_doc(b['doc'])
             else:
@@ -176,7 +180,7 @@ def dispatch(method,action,b,token):
                 if not run: raise Reject('run',403)
                 con.execute('UPDATE localro.runs SET result=coalesce(result,%s) WHERE id=%s',(Jsonb({'settled':True}),run['id']))
             row=con.execute('UPDATE localro.accounts SET doc=%s,rev=rev+1 WHERE id=%s RETURNING *',(Jsonb(doc),aid)).fetchone()
-            reply={'rev':row['rev'],'px':1,'trade':{}}
+            reply=client_reply({'rev':row['rev']})
             con.execute('INSERT INTO localro.writes VALUES(%s,%s,%s,%s)',(aid,wid,digest,Jsonb(reply)))
             return reply
         if action in ('enter','env','questions/decline'):return {'ok':True}
@@ -225,7 +229,7 @@ def dispatch(method,action,b,token):
             old=con.execute('SELECT digest,reply FROM localro.writes WHERE account=%s AND wid=%s',(aid,wid)).fetchone()
             if old:
                 if old['digest']!=digest:raise Reject('intent',409)
-                return old['reply']
+                return client_reply(old['reply'])
             result=native(a['doc'],b)
             a=con.execute('UPDATE localro.accounts SET doc=%s,rev=rev+1 WHERE id=%s RETURNING *',(Jsonb(result.pop('doc')),aid)).fetchone()
             reply=save_reply(a)|result

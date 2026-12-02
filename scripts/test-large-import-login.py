@@ -45,7 +45,10 @@ class LargeImportLogin(unittest.TestCase):
                               headers=headers, method=method)
             try:
                 with urlopen(request, timeout=30) as response:
-                    return response.status, json.load(response)
+                    value = json.load(response)
+                    if action in ('login', 'save', 'op'):
+                        self.assertEqual(value['trade'], dict(uids=[], bound=[], cards={}, ores={}, kafra=0))
+                    return response.status, value
             except HTTPError as error:
                 return error.code, json.load(error)
 
@@ -70,6 +73,8 @@ class LargeImportLogin(unittest.TestCase):
         self.assertEqual(status, 200, result)
         self.assertEqual(json.loads(result['doc']['account.v1'])['kafra'], 800)
         self.assertEqual(result['doc']['stages-seen.v1.pipe-qa-0'], original['stages-seen.v1.pipe-qa-0'])
+        with connect() as con:
+            con.execute("UPDATE localro.writes SET reply=jsonb_set(reply,'{trade}','{}'::jsonb) WHERE account=%s AND wid=%s", (login['id'], operation['wid']))
         self.assertEqual(call('op', operation, token), (status, result))
         self.assertEqual(call('op', operation | {'char': 'foreign'}, token)[0], 409)
         self.assertEqual(call('save')[0], 401)
