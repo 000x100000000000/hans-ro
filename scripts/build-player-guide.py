@@ -86,6 +86,8 @@ trouble='''<section id="troubleshoot"><div class="phase">遇到問題時查閱</
 <tr><td><strong>搬家頁授權已失效</strong></td><td>重新執行 Move-Coffee 啟動檔，使用新開啟的頁面。</td><td>可以成功預覽檔案。</td></tr>
 <tr><td><strong>匯入逾時／結果尚未確認</strong></td><td>保留此頁，用同一個按鈕重試。若已關頁，先嘗試登入剛設定的帳號。</td><td>確認原操作已完成，或工具明確回覆未建立帳號。</td></tr>
 <tr><td><strong>本機網址打不開</strong></td><td>確認啟動檔已完成。使用視窗最後顯示的網址。</td><td>本機標題或登入頁開啟。</td></tr>
+<tr><td><strong>劇情結束後卡在「正在儲存上一場」</strong></td><td>舊版曾拒絕海盜船或城堡的劇情獎勵。保留原本 <code>.env</code> 與資料庫，更新完整專案後執行 <code>Start-Coffee</code>，再重新開啟遊戲並重試保存。新版會驗證原本那場的獎勵並保存，不需刪角色、重匯或清除瀏覽器存檔。不要用清掉待保存狀態的方式強行進下一場。</td><td>劇情獎勵可在背包讀取，能返回並經隊長進入下一關。</td></tr>
+<tr><td><strong>丟棄、刪角、寵物配件或舊裝備整理後無法保存</strong></td><td>舊版保存檢查曾誤擋這些合法變更。保留原本 <code>.env</code> 與資料庫，更新完整專案並執行 <code>Start-Coffee</code>，關閉舊分頁後重新登入。新版會在伺服器整理舊裝備並保留整理前快照，寵物配件也改由伺服器確認扣款。不要停用保存驗證或刪除資料庫。</td><td>操作後重新登入仍保留正確物品、卡片與卡普拉點數。</td></tr>
 <tr><td><strong>新建角色進關卡卻提示離線</strong></td><td>早期本機版曾錯誤拒絕新手盾牌與衣服的保存。保留原本 <code>.env</code> 與資料庫，更新完整專案後重新執行 <code>Start-Coffee</code> 啟動檔，讓規則與後端一起更新；不用重匯或刪除帳號。</td><td>新建角色能保存，經隊長選第一關與難度後可進入戰鬥。</td></tr>
 </tbody></table></div><details data-os="mac" hidden><summary>Mac 的 .command 提示沒有執行權限</summary><ol><li>開啟「終端機」。</li><li>輸入 <code>chmod +x </code>，最後保留一個空格。</li><li>把要執行的 .command 檔拖入終端機。</li><li>按 Return。</li><li>重新雙擊該 .command 檔。</li></ol><p>兩個 .command 檔需要分別處理。若系統顯示來源或安全提示，請依 macOS 的正常允許流程確認來源，不要停用整台電腦的安全保護。</p></details></section>'''
 sections.append(trouble)

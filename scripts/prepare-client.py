@@ -42,6 +42,13 @@ patch_once('}).catch(y=>{if(se===t&&(!(y instanceof Ot)||y.status>=500)',
 patch_once('}).finally(()=>vd=null),vd}', '}).finally(()=>vd=null);localSaveRetry=localSend;return localSend()}')
 patch_once('function pf(a){', 'function pf(a){localSaveRetry=null;')
 patch_once('function Zo(){', 'function Zo(){localSaveRetry=null;')
+patch_once('function q3(a,e){const t=St[e],s=[];',
+           'function q3(a,e){const offered=localStoryRewards(a,e);if(offered!==null)return offered;const t=St[e],s=[];')
+patch_once('rev:y.rev,sent:n,claim:', 'rev:y.rev,sent:localStorySent(s,y),claim:')
+patch_once('if(n===o.sent)return o.claim&&Ua(t.id,{...o,claim:void 0}),Promise.resolve();',
+           'if(n===o.sent&&!o.claim)return Promise.resolve();')
+patch_once('g.onclick=()=>{const y=g.dataset.acc;if(Ho()<Wn||!N_(y))return;Lw(-Wn),H.ui("ef_coin",.5);',
+           'g.onclick=async()=>{const y=g.dataset.acc;if(en()){g.disabled=true;try{await an({op:"petAccessory",pet:y})}catch(error){t=Fn(error.message);r();return}}else{if(Ho()<Wn||!N_(y))return;Lw(-Wn)}H.ui("ef_coin",.5);')
 patch_once('if(s instanceof Ot&&s.status<500&&s.status!==429)return nh(a.key),mB',
            'if(s instanceof Ot&&s.status<500&&s.status!==429){const code=["clock","kills","bad","run","session","intent","authority"].includes(s.code)?s.code:"rejected";console.warn("coffee-loot-rejected",{version:"loot-summons-1",code});return nh(a.key),{...mB,localError:code}}')
 patch_once('function u4(a){var n;const e=document.getElementById("go-server-loot");if(!e)return;',
@@ -53,12 +60,16 @@ patch_once('function Au(a){return!!a.promotion}', 'function Au(a){return!!a.prom
 patch_once('()=>{var he;Y&&Lw(-Y);for(const ce of Object.keys(t.talents))((he=It[ce])==null?void 0:he.job)===t.job&&delete t.talents[ce];delete t.spec,n(),Oh={reset:_},H.ui("ef_blessing",.3),Ja()}',
            'async()=>{try{await localResetSpecialization(t);n(),Oh={reset:_},H.ui("ef_blessing",.3),Ja()}catch(error){Re(P,Zs(error),[{label:d("Cerrar")}])}}')
 source+='\n'+(ROOT/'scripts/second-jobs.js').read_text('utf8')
+source+='\n'+(ROOT/'scripts/story-save.js').read_text('utf8')
 prefix='async function et(a,e,t,s=!1){if(!Yc())throw new Error("host");'
 assert source.count(prefix)==1
 source=source.replace(prefix,prefix+'let localOperationKey=null;if((e==="op"||e.startsWith("endless/"))&&t&&!["loot","tick","runstate"].includes(t.op)&&["127.0.0.1","localhost"].includes(location.hostname)){const k="local-operation:"+e+":"+JSON.stringify(t);localOperationKey=k;let id=sessionStorage.getItem(k);if(!id){id=crypto.randomUUID();sessionStorage.setItem(k,id)}t={...t,wid:id};}')
 reply='if(!o.ok)throw new Ot(o.status,i);return i}'
 assert source.count(reply)==1
 source=source.replace(reply,'if(localOperationKey&&(o.ok||o.status<500))sessionStorage.removeItem(localOperationKey);'+reply)
+patch_once(prefix,prefix+'const localRequestAccount=se;if(e==="run"&&St[t?.stage]?.story)t={...t,storyProtocol:1};')
+patch_once('if(!o.ok)throw new Ot(o.status,i);return i}',
+           'if(!o.ok)throw new Ot(o.status,i);if(e==="run")localCaptureStoryOffer(localRequestAccount,t,i);return i}')
 source+='\nexport const preservedRules={items:Ae,monsters:Xe,stages:St,story:We,prices:cb,weaponPrice:xl,drops:qi,cardDrops:og,petDrops:$n,qualities:Ue,gearCap:Nl(1)};export const preservationFunctions={refine:__.toString(),refineOre:db.toString(),dropRate:sy.toString(),quality:PE.toString(),affixes:wh.toString()};\n'
 main.parent.mkdir(exist_ok=True)
 main.write_text(source,'utf8')
