@@ -1,2 +1,4 @@
 *.command text eol=lf
 *.cmd text eol=crlf
+reference/** -text
+client/** -text
