@@ -39,7 +39,7 @@
 ## 修改紀錄
 - 2026-12-02：依使用者回饋，教學階段 A 縮成「安裝對應 Docker」「開啟角色搬家工具」兩步；匯出改為先開官網登入，再回搬家頁拖曳書籤、切回官網匯出。同步調整實際工具文字與手冊；截圖只呈現按鈕／預覽區，避免顯示舊順序的說明文字。
 - 2026-12-02：使用者明確指示「mac 不用測試，有就好」，Mac 實機測試退出必要驗收範圍；保留未實測事實與已完成的 Bash 語法檢查，不將其記為 Mac 遊戲啟動 PASS。
-- 2026-12-02：新增獨立 `咖啡RO_玩家搬家教學.html`，採 ASD-STE100 程序組織原則，含 28 個中文步驟、Windows／Mac 對應官方 Docker／Python 安裝入口、預期結果及排錯。`scripts/build-player-guide.py` 從已擷取的 `docs/player-guide/images/transfer-tool.png` 產生單檔離線文件；不依賴外部圖片、字型或 script。28 步、anchors、內嵌圖片、連結／檔案路徑及 JS 語法已檢查。Windows 畫面工具因無法確定當前網址而停止，未繞過；完整逐步截圖與最終響應式視覺檢查待補。現有三個圖片視角皆來自同一張真實工具截圖，不宣稱三次實拍。Mac `.command` 新增且通過 Bash 語法檢查，沒有 Mac 實機測試結果。未執行安裝程式重裝 Docker／Python。
+- 2026-12-02：新增獨立 `咖啡_玩家搬家教學.html`，採 ASD-STE100 程序組織原則，含 28 個中文步驟、Windows／Mac 對應官方 Docker／Python 安裝入口、預期結果及排錯。`scripts/build-player-guide.py` 從已擷取的 `docs/player-guide/images/transfer-tool.png` 產生單檔離線文件；不依賴外部圖片、字型或 script。28 步、anchors、內嵌圖片、連結／檔案路徑及 JS 語法已檢查。Windows 畫面工具因無法確定當前網址而停止，未繞過；完整逐步截圖與最終響應式視覺檢查待補。現有三個圖片視角皆來自同一張真實工具截圖，不宣稱三次實拍。Mac `.command` 新增且通過 Bash 語法檢查，沒有 Mac 實機測試結果。未執行安裝程式重裝 Docker／Python。
 - 2026-12-02：新增 `Move-Coffee.cmd`、`scripts/transfer-ui.py` 及 `tools/character-transfer/`，提供官網匯出書籤、本機檔案預覽與新帳號匯入；使用手冊為 `CHARACTER-TRANSFER.md`。
 - 2026-12-02：保存可玩基線與待驗收事項；依使用者指示暫停塔，開始二轉接通。矩陣是執行規範，尚未接入 CI。
 - 2026-12-02：接通原版 14 個二轉職業、專精、技能池與原子重置；保留遷移前資料。共同規範來源為本對話的 AGENTS.md，未修改共用規範，因此無安裝副本同步變更。
