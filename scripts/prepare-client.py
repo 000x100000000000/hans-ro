@@ -24,6 +24,21 @@ patch_once('jobLevelsGained:a.jobLevel-r', 'jobLevelsGained:Math.max(0,a.jobLeve
 patch_once('talentPoints:rk(a.jobLevel)-rk(r)', 'talentPoints:Math.max(0,rk(a.jobLevel)-rk(r))')
 patch_once('return t!=null&&t.promotion?Ta(Ie(t.promotion),t.look.gender):null', 'const job=t?.promotion??(this.g.classDef.rank===2?this.g.classDef.id:null);return job?Ta(Ie(job),t.look.gender):null')
 patch_once('if(t.reward&&!a.promotion&&', 'if(t.reward&&!localSecondJobId(a)&&')
+# Keep the entire original save intent when delivery has an unknown result.
+# Replaying the existing receipt is safe; a new wid with its old revision is not.
+patch_once('let vd=null,Xw=!1,wd=[];', 'let vd=null,Xw=!1,wd=[],localSaveRetry=null;')
+patch_once('if(ka!=null&&ka.ended&&!a||e&&Date.now()<$y)return Promise.resolve();const t=se,s=Wc()',
+           'if(ka!=null&&ka.ended&&!a||e&&Date.now()<$y)return Promise.resolve();if(localSaveRetry){const account=se;return localSaveRetry().then(reply=>{if(reply&&se===account&&!localSaveRetry)return Ys(a,e)})}const t=se,s=Wc()')
+patch_once('return vd=et("PUT","save",f,a&&g).then(y=>{var v;if(se!==t)return;',
+           'const localSend=()=>vd=et("PUT","save",f,a&&g).then(y=>{var v;if(se!==t)return;localSaveRetry=null;if(y.rev<Wt(t.id).rev)return y;')
+patch_once('y.doc&&Qo(t.id,y.rev,y.doc)}).catch(y=>', 'y.doc&&Qo(t.id,y.rev,y.doc);return y}).catch(y=>')
+patch_once('}).catch(y=>{if(se===t&&(!(y instanceof Ot)||y.status>=500)',
+           '}).catch(y=>{if(se===t&&y instanceof Ot&&y.status<500)localSaveRetry=null;if(se===t&&(!(y instanceof Ot)||y.status>=500)')
+patch_once('}).finally(()=>vd=null),vd}', '}).finally(()=>vd=null);localSaveRetry=localSend;return localSend()}')
+patch_once('function pf(a){', 'function pf(a){localSaveRetry=null;')
+patch_once('function Zo(){', 'function Zo(){localSaveRetry=null;')
+patch_once('async function ml(){if(!se)return;const a=se,e=await et("GET","save");',
+           'async function ml(){if(!se)return;if(localSaveRetry){await Ys(!0);if(localSaveRetry)return;}const a=se,e=await et("GET","save");')
 # The tower is deferred, but eligibility still recognizes an actual second job.
 patch_once('function Au(a){return!!a.promotion}', 'function Au(a){return!!a.promotion||(Ie(a.job).rank??1)>=2}')
 patch_once('()=>{var he;Y&&Lw(-Y);for(const ce of Object.keys(t.talents))((he=It[ce])==null?void 0:he.job)===t.job&&delete t.talents[ce];delete t.spec,n(),Oh={reset:_},H.ui("ef_blessing",.3),Ja()}',
