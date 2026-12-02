@@ -1,5 +1,5 @@
 # 官網角色搬家：不用寫程式
-**第一次使用：**先安裝適用系統的 Docker Desktop 和 Python 3。Windows 雙擊 `Start-Coffee.cmd` 啟動遊戲，再雙擊 `Move-Coffee.cmd` 開搬家頁；Mac 使用對應的 `Start-Coffee.command` 與 `Move-Coffee.command`。Mac 入口僅完成 Bash 語法檢查，尚未實機驗證。完整中文步驟請開啟根目錄 `咖啡RO_玩家搬家教學.html`，內含 Windows／Mac 官方安裝連結。
+**第一次使用：**先安裝適用系統的 Docker Desktop 和 Python 3。Windows 雙擊 `Start-Coffee.cmd` 啟動遊戲，再雙擊 `Move-Coffee.cmd` 開搬家頁；Mac 使用對應的 `Start-Coffee.command` 與 `Move-Coffee.command`。Mac 入口已完成 Bash 語法檢查；依使用者指示不進行 Mac 實機測試。完整中文步驟請開啟根目錄 `咖啡RO_玩家搬家教學.html`，內含 Windows／Mac 官方安裝連結。
 **從官網匯出：**在搬家頁按 Ctrl＋Shift＋B 顯示書籤列，把「匯出咖啡 RO 角色」藍色按鈕拖到書籤列。開啟官網，登入自己的帳號並停在角色列表，再按該書籤。確認瀏覽器完成下載 `coffee-ro-帳號-日期.json`。帳密仍只在官網輸入，不用貼程式碼。
 **匯入本機：**回搬家頁按「選擇檔案」，選剛下載的 JSON。核對角色清單，設定本機帳號及密碼，勾選確認並按「確認匯入角色」。成功後按「開啟本機遊戲」，用剛設定的帳密登入。
 **包含內容：**官網 `/api/save` 回傳的整份存檔，包括角色、穿著裝備與裝備位置、共用物品欄、卡片、精煉、詞綴、寶石、材料、卡普拉點數、已保存的角色進度及其他 document。原本穿著的裝備並非重新隨機產生。信件、排行榜、另存在伺服器的塔歷史及預設組合不在此匯出範圍。
