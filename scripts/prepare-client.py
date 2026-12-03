@@ -19,6 +19,9 @@ patch_once('function Ea(a){Ch=!0;', 'function Ea(a){if(localLoopbackNoTrap())ret
 patch_once('function s6(){try{', 'function s6(){if(localLoopbackNoTrap())return;try{')
 patch_once('springTrap(){if(this.trapAt', 'springTrap(){if(localLoopbackNoTrap())return;if(this.trapAt')
 source+='\nfunction localLoopbackNoTrap(){return ["127.0.0.1","localhost","[::1]"].includes(location.hostname)}\n'
+# A large encrypted vault must not exceed the engine's function argument limit.
+patch_once('const Fx=a=>btoa(String.fromCharCode(...a)),zx=',
+           'const Fx=a=>{let text="";for(let offset=0;offset<a.length;offset+=32768)text+=String.fromCharCode(...a.subarray(offset,offset+32768));return btoa(text)},zx=')
 patch_once('function qI(a){const e=', 'function qI(a){a={...a};localActivateSecond(a);const e=')
 patch_once('function io(a){const e=', 'function io(a){if((a.stagesCleared??[]).includes("prt_castle"))localActivateSecond(a);const e=')
 patch_once('c=!s.jobLvMin||a.jobLevel>=s.jobLvMin', 'c=!s.jobLvMin||a.jobLevel>=s.jobLvMin||(s.id==="prt_castle"&&Ie(a.job).rank===2)')
@@ -82,6 +85,10 @@ patch_once('if(se===t&&y instanceof Ot&&y.status<500)localSaveRetry=null;',
            'if(se===t&&y instanceof Ot&&y.status<500){localSaveRetry=null;if(i&&(y.status===400||y.status===403)){localSaveProblem={account:t,run:i,status:y.status,field:y.body?.field};$y=Date.now()+30000;}}')
 patch_once('if(localSaveRetry){await Ys(!0);if(localSaveRetry)return;}',
            'if(localSaveRetry||sh()){await Ys(!0);if(localSaveRetry||sh())return;}')
+# Resume a persisted reward as soon as the authoritative save is loaded,
+# instead of relying on a later online event or the 30-second interval.
+patch_once('Array.isArray(e.pending)&&e.pending.length&&Ww(e.pending))}',
+           'Array.isArray(e.pending)&&e.pending.length&&Ww(e.pending)),se===a&&Wt(a.id).late&&Hb()}')
 patch_once('async function uB(a,e){try{await Ys();const t=e.rk',
            'async function uB(a,e){try{await Ys();if(sh()||se!==a)return;const t=e.rk')
 patch_once('try{await Ys();const s=await et("POST","op",{op:"loot"',
@@ -89,7 +96,17 @@ patch_once('try{await Ys();const s=await et("POST","op",{op:"loot"',
 solo_body='{op:"loot",key:a.key,kills:a.kills,secs:a.secs,disc:a.disc,...a.dr?{dr:a.dr}:{},...a.pt?{pt:a.pt}:{},...a.mh?{mh:a.mh}:{},...a.gs?{gs:1}:{},...a.sk?{sk:a.sk}:{}}'
 patch_once('const s=await et("POST","op",'+solo_body+')','const s=await et("POST","op",localSoloLootBody(a))')
 source+='\nfunction localSoloLootBody(a){return '+solo_body+'}\n'
+# Keep a complete, durable settlement before its first send. Checkpoint the
+# acknowledged save revision too, so a page close cannot replay it as a new write.
+patch_once('async function gB(a){const e=se;if(!e)return null;const t=',
+           'async function gB(a){const e=se;if(!e)return null;localDeferSoloLoot(a);await Kw();if(se!==e)return null;const t=')
+patch_once('const s=await et("POST","op",localSoloLootBody(a));',
+           'await Kw();if(se!==e)return null;const s=await et("POST","op",localSoloLootBody(a));')
+# A pending reward is not disposable merely because its local retry is old.
+patch_once('if(Date.now()-e.at>dB)return nh(e.rk.key);', '')
 patch_once('const t=e.rk,s=await et("POST","op",{op:"loot",key:t.key', 'const t=e.rk,s=await et("POST","op",e.localLootBody??{op:"loot",key:t.key')
+patch_once('n&&(n.gear.length||n.cards.length||n.eggs.length)&&!s.again&&Ww',
+           'n&&(n.gear.length||n.cards.length||n.eggs.length)&&(!s.again||!!e.localLootBody)&&Ww')
 patch_once('if(a?.localError){e.textContent=', 'if(a?.localSavePending){e.textContent=d("Guardando la partida anterior…");return}if(a?.localError){e.textContent=')
 patch_once('const t=se;await Ys();try{const s=await et("POST","op",a);',
            'const t=se;await Ys();if(se!==t||sh())throw new Error(d("Guardando la partida anterior…"));try{const s=await et("POST","op",a);')

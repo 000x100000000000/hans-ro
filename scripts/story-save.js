@@ -72,11 +72,11 @@ function localDeferSoloLoot(operation){
   const previous=meta.late?.rk.key===operation.key?meta.late:null;
   Ua(se.id,{...meta,late:{
     at:previous?.at??Date.now(),stage:operation.stage,rk:previous?.rk??{key:operation.key},
-    localLootBody:localSoloLootBody(operation)
+    localLootBody:structuredClone(localSoloLootBody(operation))
   }});
 }
 function localSettlementPending(){
-  return sh()||!!(se&&Wt(se.id).late?.localLootBody);
+  return sh()||!!(se&&Wt(se.id).late?.rk?.key);
 }
 function localSettlementProblem(){
   return se&&localSaveProblem?.account===se&&localSaveProblem.run===Wt(se.id).claim?localSaveProblem:null;
