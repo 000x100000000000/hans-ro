@@ -11,7 +11,10 @@ const root=path.resolve(__dirname,'..');
   assert.ok(url&&process.env.COFFEE_ISOLATED_TEST==='1');
   const stage=process.argv[2]||'prt_castle';assert.ok(['prt_castle','sunken_story'].includes(stage));
   const mode=process.argv[3]||'builder';assert.ok(['builder','play','retry','legacy'].includes(mode));const play=mode==='play';
-  const fixture=structuredClone(JSON.parse(fs.readFileSync(path.join(root,'var/starter-projections.json'),'utf8'))[0].after);
+  const promotion=process.env.COFFEE_PROMOTION_JOB;
+  const selected=promotion?JSON.parse(fs.readFileSync(path.join(root,'var/story-fixtures.json'),'utf8')).find(f=>f.stage==='prt_castle'&&f.job===promotion&&f.gender==='m'):null;
+  if(promotion)assert.ok(selected,'Unknown promotion fixture');
+  const fixture=structuredClone(selected?.before??JSON.parse(fs.readFileSync(path.join(root,'var/starter-projections.json'),'utf8'))[0].after);
   const chars=JSON.parse(fixture['characters.v1']);chars[0].level=70;chars[0].jobLevel=50;chars[0].stagesCleared=[];
   chars[0].record={bestTime:0,bestLevel:0,bestKills:0,totalKills:0,runs:0,wins:0,totalTime:0};
   fixture['characters.v1']=JSON.stringify(chars);
@@ -115,6 +118,11 @@ const root=path.resolve(__dirname,'..');
     console.log('STORY_SAVE',JSON.stringify({stage,status:response.status(),error:reply.error,pending}));
     assert.equal(response.status(),200,'Original story reward save was rejected');
     assert.equal(pending,false);assert.equal(await page.evaluate(()=>storyQA.wait(500)),true);
+    if(promotion){
+      const character=await page.evaluate(()=>storyQA.char());
+      assert.equal(character.job,promotion);assert.equal(character.jobLevel,1);assert.equal(character.jobExp,0);
+      assert.ok(character.localSecondJob);console.log('PROMOTED',JSON.stringify({from:character.localSecondJob.base,to:character.job,jobLevel:character.jobLevel}));
+    }
     if(mode==='builder'){
       await page.evaluate(stage=>storyQA.run(stage,false,1,0,storyQA.char().id,false),stage);
       const closed=page.waitForResponse(r=>r.url().endsWith('/api/save')&&r.request().method()==='PUT');
@@ -125,13 +133,20 @@ const root=path.resolve(__dirname,'..');
     if(play){
       await page.screenshot({path:path.join(root,'var/story-'+stage+'-completed.png')});
       console.log('STORY_BUTTONS',JSON.stringify(await page.locator('button:visible').allTextContents()));
-      await page.getByRole('button',{name:/^(回到廣場|返回角色)$/}).click();
+      if(promotion){
+        await page.reload();await page.evaluate(async()=>window.storyQA=(await import('/build/main-BhDiOjbR.js')).storyQA);
+        await page.waitForFunction(()=>{const b=document.getElementById('sp-play');return b&&!b.disabled&&!b.textContent.includes('載入')},{},{timeout:45000});
+        const restored=await page.evaluate(()=>storyQA.char());assert.equal(restored.job,promotion);assert.equal(restored.jobLevel,1);
+        await page.locator('#sp-play').click();await page.getByRole('button',{name:'開始遊戲',exact:true}).click();
+        console.log('PASS: promoted job restored after actual page reload');
+      }else await page.getByRole('button',{name:/^(回到廣場|返回角色)$/}).click();
       await page.getByRole('button',{name:'與隊長交談 空格',exact:true}).click();
       await page.getByRole('button',{name:/普隆德拉原野/}).click();
       await page.getByRole('button',{name:'出發',exact:true}).click();await page.getByRole('button',{name:'前往野外',exact:true}).click();
       await page.locator('#hud').waitFor({state:'visible'});
       await page.waitForFunction(()=>{const t=document.getElementById('timer')?.textContent;return t&&Number(t.split(':').at(-1))>=2});
       await page.screenshot({path:path.join(root,'var/story-'+stage+'-next-stage.png')});
+      if(promotion)assert.equal(await page.evaluate(()=>storyQA.game().classDef.id),promotion);
     }
     assert.equal(errors.length,0);
     console.log('PASS: original story reward, completion save and next-run saving gate');

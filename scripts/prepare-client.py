@@ -13,6 +13,12 @@ def patch_once(old,new):
     global source
     assert source.count(old)==1,old[:100]
     source=source.replace(old,new)
+# The preserved browser's local automation trap spawns a boss ring and then
+# forces death. Local debugging/accessibility tools must not alter gameplay.
+patch_once('function Ea(a){Ch=!0;', 'function Ea(a){if(localLoopbackNoTrap())return;Ch=!0;')
+patch_once('function s6(){try{', 'function s6(){if(localLoopbackNoTrap())return;try{')
+patch_once('springTrap(){if(this.trapAt', 'springTrap(){if(localLoopbackNoTrap())return;if(this.trapAt')
+source+='\nfunction localLoopbackNoTrap(){return ["127.0.0.1","localhost","[::1]"].includes(location.hostname)}\n'
 patch_once('function qI(a){const e=', 'function qI(a){a={...a};localActivateSecond(a);const e=')
 patch_once('function io(a){const e=', 'function io(a){if((a.stagesCleared??[]).includes("prt_castle"))localActivateSecond(a);const e=')
 patch_once('c=!s.jobLvMin||a.jobLevel>=s.jobLvMin', 'c=!s.jobLvMin||a.jobLevel>=s.jobLvMin||(s.id==="prt_castle"&&Ie(a.job).rank===2)')
