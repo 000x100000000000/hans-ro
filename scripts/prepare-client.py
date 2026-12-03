@@ -61,6 +61,32 @@ patch_once('()=>{var he;Y&&Lw(-Y);for(const ce of Object.keys(t.talents))((he=It
            'async()=>{try{await localResetSpecialization(t);n(),Oh={reset:_},H.ui("ef_blessing",.3),Ja()}catch(error){Re(P,Zs(error),[{label:d("Cerrar")}])}}')
 source+='\n'+(ROOT/'scripts/second-jobs.js').read_text('utf8')
 source+='\n'+(ROOT/'scripts/story-save.js').read_text('utf8')
+# Story bosses enter the kill list before the final conversation awards victory.
+patch_once('s&&((l=e.mvps)', 's&&(!s.story||e.win)&&((l=e.mvps)')
+patch_once('async function Zw(a){const e=Date.now()+a;for(;;){if(!sh())return!0;if(Date.now()>=e)return!1;if(ka!=null&&ka.ended||await Ys(!1,!0),!sh())return!0;await new Promise(t=>window.setTimeout(t,Uw))}}',
+           'async function Zw(a){return localWaitForSettlement(a)}')
+choice='new Promise(I=>Re(d("Guardar partida"),"<p>"+d("No se ha podido guardar el botín de tu partida anterior. Si empiezas otra antes, se perdería.")+"</p>",[{label:d("Volver a la plaza"),run:()=>I(!1)},{label:d("Reintentar"),primary:!0,run:()=>I(!0)}]))'
+patch_once(choice,'localChooseSaveAction()')
+patch_once('...i?{run:i}:{},...r?{wipe:r}', '...i?{run:i,unfinishedStoryReceipt:1}:{},...r?{wipe:r}')
+patch_once('return{ok:!0,sl:!1};const u=Wt(se.id);if(e&&u.run',
+           'return{ok:!0,sl:!1};if(n&&!await localConfirmCharacter(se,n))return{ok:!1,sl:!1};const u=Wt(se.id);if(e&&u.run')
+patch_once('&&a.id!=="dev"&&sh()){const A=document.querySelector', '&&a.id!=="dev"&&localSettlementPending()){const A=document.querySelector')
+patch_once('localSaveRetry=null;if(y.rev<Wt(t.id).rev)', 'localSaveRetry=null;localSaveProblem=null;if(y.rev<Wt(t.id).rev)')
+patch_once('if(se===t&&y instanceof Ot&&y.status<500)localSaveRetry=null;',
+           'if(se===t&&y instanceof Ot&&y.status<500){localSaveRetry=null;if(i&&(y.status===400||y.status===403)){localSaveProblem={account:t,run:i,status:y.status,field:y.body?.field};$y=Date.now()+30000;}}')
+patch_once('if(localSaveRetry){await Ys(!0);if(localSaveRetry)return;}',
+           'if(localSaveRetry||sh()){await Ys(!0);if(localSaveRetry||sh())return;}')
+patch_once('async function uB(a,e){try{await Ys();const t=e.rk',
+           'async function uB(a,e){try{await Ys();if(sh()||se!==a)return;const t=e.rk')
+patch_once('try{await Ys();const s=await et("POST","op",{op:"loot"',
+           'try{await Ys();if(se!==e)return null;if(sh()){if(localSettlementProblem()){localDeferSoloLoot(a);return {...mB,localSavePending:true}}throw new Error("pendingSettlement")}const s=await et("POST","op",{op:"loot"')
+solo_body='{op:"loot",key:a.key,kills:a.kills,secs:a.secs,disc:a.disc,...a.dr?{dr:a.dr}:{},...a.pt?{pt:a.pt}:{},...a.mh?{mh:a.mh}:{},...a.gs?{gs:1}:{},...a.sk?{sk:a.sk}:{}}'
+patch_once('const s=await et("POST","op",'+solo_body+')','const s=await et("POST","op",localSoloLootBody(a))')
+source+='\nfunction localSoloLootBody(a){return '+solo_body+'}\n'
+patch_once('const t=e.rk,s=await et("POST","op",{op:"loot",key:t.key', 'const t=e.rk,s=await et("POST","op",e.localLootBody??{op:"loot",key:t.key')
+patch_once('if(a?.localError){e.textContent=', 'if(a?.localSavePending){e.textContent=d("Guardando la partida anterior…");return}if(a?.localError){e.textContent=')
+patch_once('const t=se;await Ys();try{const s=await et("POST","op",a);',
+           'const t=se;await Ys();if(se!==t||sh())throw new Error(d("Guardando la partida anterior…"));try{const s=await et("POST","op",a);')
 prefix='async function et(a,e,t,s=!1){if(!Yc())throw new Error("host");'
 assert source.count(prefix)==1
 source=source.replace(prefix,prefix+'let localOperationKey=null;if((e==="op"||e.startsWith("endless/"))&&t&&!["loot","tick","runstate"].includes(t.op)&&["127.0.0.1","localhost"].includes(location.hostname)){const k="local-operation:"+e+":"+JSON.stringify(t);localOperationKey=k;let id=sessionStorage.getItem(k);if(!id){id=crypto.randomUUID();sessionStorage.setItem(k,id)}t={...t,wid:id};}')

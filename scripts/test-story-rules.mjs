@@ -16,7 +16,7 @@ function finish(input){
   const loot=input.win===false?[]:structuredClone(input.offers??p.q3(c,stage)).slice(0,1);
   if(input.promotion&&input.win!==false)assert.equal(p.Ew(c,input.promotion),true,'Original promotion must accept the requested job');
   for(const item of loot)p.$w(c,item.id);
-  p.qw(c,{stage,win:input.win!==false,time:input.skip?0:1,level:1,kills:input.skip?0:1,mvps:input.win===false?[]:[stage==='prt_castle'?'high_orc':'drake'],loot,cards:[],eggs:[],baseExp:0,jobExp:0,killsBy:input.skip?{}:{[stage==='prt_castle'?'high_orc':'drake']:1},...input.skip?{skipped:true}:{}});
+  p.qw(c,{stage,win:input.win!==false,time:input.skip?0:1,level:1,kills:input.skip?0:1,mvps:input.win===false&&!input.bossDefeated?[]:[stage==='prt_castle'?'high_orc':'drake'],loot,cards:[],eggs:[],baseExp:0,jobExp:0,killsBy:input.skip?{}:{[stage==='prt_castle'?'high_orc':'drake']:1},...input.skip?{skipped:true}:{}});
   return p.Wc();
 }
 if(project){
@@ -40,6 +40,28 @@ for(const stage of ['sunken_story','prt_castle'])for(const job of stage==='prt_c
   fixtures.push({stage,job:job.id,gender,promotion,char:c.id,before});
 }
 assert.equal(fixtures.length,46);
+for(const stage of ['sunken_story','prt_castle']){
+  const {char,before}=fixtures.find(f=>f.stage===stage);
+  const offer=nativeTransaction(before,{op:'storyOffers',char,stage});
+  const doc=finish({doc:before,char,stage,win:false,bossDefeated:true});
+  const validate=next=>nativeTransaction(before,{op:'storyValidate',next,char,stage,offer,elapsed:100,skip:false,consumed:false});
+  const record=JSON.parse(doc['characters.v1'])[0];
+  assert.equal(record.record.runs,1);
+  assert.equal(record.record.wins,0);
+  assert.ok(!record.stagesCleared?.includes(stage));
+  assert.deepEqual(validate(doc).items,[]);
+
+  const legacy=structuredClone(doc);
+  legacy['characters.v1']=JSON.stringify([{...record,stagesCleared:[...(record.stagesCleared??[]),stage]}]);
+  const achievements=JSON.parse(legacy['achievements.v1']);
+  legacy['achievements.v1']=JSON.stringify({...achievements,stages:[...achievements.stages,stage]});
+  const repaired=validate(legacy);
+  assert.deepEqual(repaired.unfinishedStory,{character:char,stage,removeAchievement:true});
+  assert.ok(!JSON.parse(repaired.doc['characters.v1'])[0].stagesCleared.includes(stage));
+  assert.ok(!JSON.parse(repaired.doc['achievements.v1']).stages.includes(stage));
+  assert.deepEqual(repaired.items,[]);
+  assert.deepEqual(JSON.parse(repaired.doc['characters.v1'])[0].record,record.record);
+}
 writeFileSync(resolve(root,'var/story-fixtures.json'),JSON.stringify(fixtures));
 console.log('PASS: 18 ship and 28 castle original reward/settlement paths; canonical items accepted by both authoritative validators');
 process.exit(0);

@@ -38,6 +38,12 @@ def execute(args,*,data=None,check=True,timeout=60):
     result=subprocess.run(args,cwd=ROOT,input=data,capture_output=True,text=True,encoding='utf8',timeout=timeout)
     if check and result.returncode:
         # Docker output may contain environment values. Never echo it here.
+        message=result.stderr.lower()
+        if 'access is denied' in message or 'permission denied' in message:
+            if 'buildx' in message and '.lock' in message:
+                raise RecoveryError('Docker Buildx cannot open its build lock. Check write access to the current Docker buildx directory.')
+            if any(endpoint in message for endpoint in ('dockerdesktoplinuxengine','docker.sock','docker_engine')):
+                raise RecoveryError('Docker Engine access denied. Run Start-Coffee from an account with access to the Docker engine.')
         raise RecoveryError('Command failed (exit %s); no credentials printed.'%result.returncode)
     return result
 

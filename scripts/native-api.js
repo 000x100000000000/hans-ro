@@ -50,10 +50,17 @@ export function nativeTransaction(doc, b, run=null) {
     const account=JSON.parse(b.next['account.v1']??'{}'),oldUids=new Set(JSON.parse(doc['account.v1']??'{}').inventory?.map(i=>i.uid)??[]);
     const oldIds=new Set(oldChars.map(c=>c.id));
     const added=(account.inventory??[]).filter(i=>!oldUids.has(i.uid)&&!(Ae[i.itemId]?.starter&&i.owner&&!oldIds.has(i.owner)));
-    const won=!(old.stagesCleared??[]).includes(b.stage)&&(next.stagesCleared??[]).includes(b.stage);
+    const firstClear=!(old.stagesCleared??[]).includes(b.stage)&&(next.stagesCleared??[]).includes(b.stage);
+    const beforeRecord=old.record??{},afterRecord=next.record??{};
+    // Older clients also flagged a clear when an unfinished closing scene
+    // was settled as a loss. Keep its run statistics without granting a win.
+    const unfinished=firstClear&&!b.skip&&!added.length&&
+      (afterRecord.runs??0)-(beforeRecord.runs??0)===1&&(afterRecord.wins??0)===(beforeRecord.wins??0)&&
+      next.job===old.job&&next.promotion===old.promotion&&next.storyWeapon===old.storyWeapon&&
+      same(next.storyWeaponIds,old.storyWeaponIds);
+    const won=firstClear&&!unfinished;
     const expected=won&&b.offer.offers.length?1:0;
     if(added.length!==expected||added.length&&b.consumed)fail();
-    const beforeRecord=old.record??{},afterRecord=next.record??{};
     const duration=(afterRecord.totalTime??0)-(beforeRecord.totalTime??0),kills=(afterRecord.totalKills??0)-(beforeRecord.totalKills??0);
     if(!Number.isFinite(b.elapsed)||b.elapsed<0||!Number.isSafeInteger(duration)||duration<0||duration>b.elapsed+8||!Number.isSafeInteger(kills)||kills<0||kills>Math.max(60,b.elapsed*90))fail();
     if(won&&((afterRecord.runs??0)-(beforeRecord.runs??0)!==(b.skip?0:1)||(afterRecord.wins??0)-(beforeRecord.wins??0)!==(b.skip?0:1)))fail();
@@ -73,8 +80,21 @@ export function nativeTransaction(doc, b, run=null) {
       items.push(authoritative);
     }
     const result=structuredClone(b.next);
+    let unfinishedStory;
+    if(unfinished){
+      next.stagesCleared=next.stagesCleared.filter(id=>id!==b.stage);
+      result['characters.v1']=JSON.stringify(nextChars);
+      const unlocks=JSON.parse(result['achievements.v1']??'{}');
+      const removeAchievement=!(JSON.parse(doc['achievements.v1']??'{}').stages??[]).includes(b.stage)&&
+        !nextChars.some(c=>c.stagesCleared?.includes(b.stage));
+      if(removeAchievement&&unlocks.stages?.includes(b.stage)){
+        unlocks.stages=unlocks.stages.filter(id=>id!==b.stage);
+        result['achievements.v1']=JSON.stringify(unlocks);
+      }
+      unfinishedStory={character:b.char,stage:b.stage,removeAchievement};
+    }
     if(items.length){const byUid=new Map(items.map(item=>[item.uid,item]));account.inventory=account.inventory.map(item=>byUid.get(item.uid)??item);result['account.v1']=JSON.stringify(account);}
-    return {doc:result,items,storyGrantsVersion:1};
+    return {doc:result,items,storyGrantsVersion:1,...unfinishedStory?{unfinishedStory}:{}};
   }
   if(b.op==='secondJobsMigrate') {
     const next=structuredClone(doc),chars=JSON.parse(next['characters.v1']??'[]'),changed=[];

@@ -32,7 +32,8 @@ def native(doc,body,run=None):
         if body.get('op') in ('storyOffers','storyValidate'):
             stage=body.get('stage');stage=stage if isinstance(stage,str) and stage in RULES['stages'] else 'invalid'
             print(f'story_rejected version=1 phase={body["op"]} stage={stage} code={code}',flush=True)
-        raise Reject(code,501 if code=='unsupported' else 400)
+        field={'storyValidate':'story.settlement','secondJobsValidate':'character.rules'}.get(body.get('op'))
+        raise Reject(code,501 if code=='unsupported' else 400,**({'field':field} if field else {}))
     reply=json.loads(result.stdout)
     if body.get('op')=='secondJobsValidate' and (not isinstance(reply,dict) or type(reply.get('starterGrantsVersion')) is not int or reply['starterGrantsVersion']!=1):
         raise Reject('nativeVersion',503)
@@ -234,6 +235,7 @@ def dispatch(method,action,b,token):
                 proof=con.execute('SELECT * FROM localro.runs WHERE key=%s AND account=%s',(b['rk'].get('key'),aid)).fetchone()
             if b.get('run') and not proof:raise Reject('run',403)
             story_items=[]
+            unfinished_story=None
             if b.get('run') and proof and RULES['stages'][proof['stage']].get('story'):
                 offered=story_offer(con,a,proof,legacy=True)
                 claim_key='story-claimed:'+proof['character_id']+':'+proof['stage']
@@ -244,6 +246,7 @@ def dispatch(method,action,b,token):
                     con.execute('INSERT INTO localro.migrations(account,version,before_doc) VALUES(%s,%s,%s) ON CONFLICT DO NOTHING',
                                 (aid,'story-claim:'+proof['id'],Jsonb(doc)))
                 doc=validation['doc'];story_items=validation['items']
+                unfinished_story=validation.get('unfinishedStory')
                 if story_items:con.execute('INSERT INTO localro.services VALUES(%s,%s,%s)',(aid,claim_key,Jsonb({'run':proof['id'],'uids':[item['uid'] for item in story_items]})))
             validate_projection(a['doc'],doc,story_items,drop=b.get('drop',[]),wipe=b.get('wipe',False))
             if b.get('wipe'):
@@ -260,6 +263,10 @@ def dispatch(method,action,b,token):
                 con.execute('UPDATE localro.runs SET result=coalesce(result,%s) WHERE id=%s',(Jsonb({'settled':True}),run['id']))
             row=con.execute('UPDATE localro.accounts SET doc=%s,rev=rev+1 WHERE id=%s RETURNING *',(Jsonb(doc),aid)).fetchone()
             reply=client_reply({'rev':row['rev']})
+            if unfinished_story:
+                reply['unfinishedStory']=unfinished_story
+                # Previously opened tabs only understand full-document corrections.
+                if b.get('unfinishedStoryReceipt')!=1:reply['doc']=doc
             if proof and RULES['stages'][proof['stage']].get('story'):reply['storyItems']=story_items
             con.execute('INSERT INTO localro.writes VALUES(%s,%s,%s,%s)',(aid,wid,digest,Jsonb(reply)))
             return reply
