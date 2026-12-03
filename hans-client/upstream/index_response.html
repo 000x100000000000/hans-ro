@@ -1,0 +1,890 @@
+<!doctype html>
+<html lang="zh-TW" translate="no">
+  <head>
+    <!--
+      RO倖存者 · HANS 伺服器（漢斯先生） https://ro.hans-webgametw.com/
+      本檔案包含 HANS 伺服器（漢斯先生）的原創程式碼、繁體中文翻譯與遊戲修改，著作權所有，保留一切權利。
+      未經書面同意，不得複製、轉載、架設於其他網站，亦不得移除或修改本聲明及檔案中的任何標記。
+      Copyright (c) 2026 HANS server (漢斯先生), https://ro.hans-webgametw.com/ . All rights reserved.
+      This file contains original code, Traditional Chinese translations and game modifications made by the HANS server.
+      Copying, re-hosting on other sites, or removing/altering this notice or any embedded marks without written permission is prohibited.
+      原作遊戲 RO Survivors 由 Reven4nt 製作；本聲明僅涵蓋 HANS 伺服器的原創部分。 / The original game RO Survivors is by Reven4nt; this notice covers only the HANS server's original work.
+    -->
+    <meta charset="UTF-8" />
+    <!-- el juego trae su propio inglés: el traductor del navegador rompía textos («+1 VIT» salía como «+1 years») -->
+    <meta name="google" content="notranslate" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#8fa8de" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <meta name="apple-mobile-web-app-title" content="RO倖存者" />
+    <link rel="manifest" href="app-manifest.json" />
+    <!-- Google pide el favicon en un múltiplo de 48 px (el de 192) y mira también /favicon.ico -->
+    <link rel="icon" type="image/png" sizes="192x192" href="app-icons/app-ro-192.png" />
+    <link rel="icon" type="image/png" sizes="64x64" href="app-icons/favicon-ro-64.png" />
+    <link rel="icon" href="favicon.ico" sizes="any" />
+    <link rel="apple-touch-icon" href="app-icons/app-ro-apple-180.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Cinzel:wght@900&family=Cinzel+Decorative:wght@900&display=swap" />
+    <title>RO倖存者 · HANS 伺服器</title>
+    <!-- vista previa al compartir el enlace (Reddit, Discord, X...): URLs absolutas al dominio final -->
+    <meta name="description" content="RO倖存者（HANS 伺服器）：受《仙境傳說》啟發的免費同人倖存者遊戲，打開瀏覽器就能玩。選職業、撐過怪物大軍，在普隆德拉廣場和其他玩家組隊、交易。" />
+    <link rel="canonical" href="https://ro.hans-webgametw.com/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="RO倖存者 · HANS 伺服器" />
+    <meta property="og:url" content="https://ro.hans-webgametw.com/" />
+    <meta property="og:title" content="RO倖存者 · HANS 伺服器" />
+    <meta property="og:description" content="RO倖存者（HANS 伺服器）：受《仙境傳說》啟發的免費同人倖存者遊戲，打開瀏覽器就能玩。選職業、撐過怪物大軍，在普隆德拉廣場和其他玩家組隊、交易。" />
+    <meta property="og:image" content="https://ro.hans-webgametw.com/splash/og.jpg?v=97cb6ced" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="module" crossorigin src="./build/main-BNOcv2PN.hz4a1ff687.js"></script>
+    <link rel="modulepreload" crossorigin href="./build/soul_linker-DllBVIRO.hz84c9b7bd.js">
+    <link rel="modulepreload" crossorigin href="./build/CanvasPool-CtHy6K20.hz84c9b7bd.js">
+    <link rel="modulepreload" crossorigin href="./build/TextStyle-BRXzeUp1.hz84c9b7bd.js">
+    <link rel="modulepreload" crossorigin href="./build/getPo2TextureFromSource-B2uHAAob.hz84c9b7bd.js">
+    <link rel="stylesheet" crossorigin href="./build/main-D3mWrOYd.css">
+    <style id="hz-preboot">#splash{background:#0a1030}body:not(.hz-ready) #splash>*{visibility:hidden;animation:hzPreboot 0s linear 3s forwards}@keyframes hzPreboot{to{visibility:visible}}</style>
+    <style id="hz-swbusy-css">html.hz-wd body:not(.hz-ready) #splash>*{visibility:hidden!important;animation:none!important}#hz-swbusy{position:fixed;inset:0;z-index:10040;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:#0a1030;color:#eef2ff;font:600 15px/1.6 system-ui,-apple-system,"Noto Sans TC","Microsoft JhengHei",sans-serif;text-align:center}#hz-swbusy>div{max-width:460px;width:100%}.hz-swbusy-btn{display:inline-block;margin:14px auto 0;min-width:140px;height:42px;padding:0 18px;border:0;border-radius:999px;background:#2f55b8;color:#fff;font:800 15px system-ui,-apple-system,"Noto Sans TC",sans-serif;cursor:pointer;touch-action:manipulation}#hz-swbusy-rl{text-align:center}#hz-swbusy-rl .hz-swbusy-btn{margin-top:8px}#hz-swbusy-bar{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);transform:translateX(-50%);z-index:10040;width:max-content;max-width:min(92vw,460px);box-sizing:border-box;padding:10px 14px;border-radius:14px;background:rgba(20,16,48,.94);border:1px solid #c9a23a;color:#eef2ff;font:600 14px/1.5 system-ui,-apple-system,"Noto Sans TC",sans-serif;text-align:center;box-shadow:0 4px 16px rgba(0,0,0,.5)}#hz-swbusy-bar .hz-swbusy-btn{margin-top:8px;height:36px}</style><script id="hz-swbusy-js">(function busyRuntime(C, W) {
+  if (W.__hzSwBusy) return; W.__hzSwBusy = 1;
+  var d = W.document, t0 = Date.now(), okAt = 0, failed = false, busy = false, asked = false, reloaded = false, noticeTried = false, lastProbe = 0, iv = 0;
+  var LOADING = new RegExp(C.LOADING), nav = W.navigator, sw = nav && 'serviceWorker' in nav ? nav.serviceWorker : null, had = !!(sw && sw.controller);
+  try { d.documentElement.classList.add('hz-wd'); } catch (e) { }
+  W.addEventListener('error', function (e) {   // build/ 的程式、樣式載不到（503、斷線）＝主程式不會跑了
+    var t = e && e.target; if (t && (t.tagName === 'SCRIPT' || t.tagName === 'LINK') && /\/build\//.test(t.src || t.href || '')) failed = true;
+  }, true);
+  function ready() { return !!(d.body && d.body.classList.contains('hz-ready')); }
+  function stuck() {
+    if (!ready()) return true;
+    var b = d.getElementById('sp-play'); if (!b) return false;
+    if (b.hasAttribute('data-hz-busy')) return true;
+    var s = b.querySelector('span');
+    return !!(b.disabled && s && LOADING.test(s.textContent || ''));
+  }
+  function probe() {
+    lastProbe = Date.now();
+    var ctl = W.AbortController ? new W.AbortController() : null, to = setTimeout(function () { if (ctl) ctl.abort(); }, C.PROBE_TIMEOUT);
+    try {
+      W.fetch('status.json?hzb=' + Date.now(), { cache: 'no-store', signal: ctl ? ctl.signal : undefined })
+        .then(function (r) { if (r && r.ok) okAt = Date.now(); }, function () { }).then(function () { clearTimeout(to); });
+    } catch (e) { clearTimeout(to); }
+  }
+  function el(tag, txt, css) { var x = d.createElement(tag); if (txt != null) x.textContent = txt; if (css) x.setAttribute('style', css); return x; }
+  function reloadBtn() { var b = el('button', C.BTN); b.type = 'button'; b.className = 'hz-swbusy-btn'; b.onclick = function () { W.location.reload(); }; return b; }
+  function askSw() {   // 有等著接手的新 SW → 請它接手（頁面卡在載入、沒有在打關卡，接手很安全）
+    if (asked || !sw || !sw.getRegistration) return; asked = true;
+    sw.getRegistration().then(function (r) {
+      if (!r) return;
+      var go = function () { if (r.waiting) r.waiting.postMessage('skip-waiting'); };
+      r.addEventListener('updatefound', function () { var n = r.installing; if (n) n.addEventListener('statechange', function () { if (n.state === 'installed') go(); }); });
+      if (r.waiting) go(); else if (!r.installing) r.update().then(go, function () { });
+    }).catch(function () { });
+  }
+  if (sw) sw.addEventListener('controllerchange', function () {   // 新 SW 接手了、頁面還卡著 → 重新整理一次（60 秒內不再第二次）
+    if (!had || reloaded || !stuck()) return;
+    try { var p = +W.sessionStorage.getItem(C.RK) || 0; if (Date.now() - p < C.RELOAD_GAP) return; W.sessionStorage.setItem(C.RK, String(Date.now())); } catch (e) { return; }
+    reloaded = true; W.location.reload();
+  });
+  function notice(box) {   // 公告抓得到就照樣顯示（hans-splash.js 沒載到時；有載到它自己會插 #ro-notice）
+    if (noticeTried || W.__hansNotice || d.getElementById('ro-notice')) return; noticeTried = true;
+    W.fetch('hans-notice.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (N) {
+      if (!N || !N.lines || !N.lines.length || (N.until && Date.now() > N.until) || !box.isConnected || d.getElementById('ro-notice')) return;
+      var n = el('div', null, 'margin:0 0 14px;padding:10px 12px;border-radius:10px;background:linear-gradient(180deg,#ffe27a,#f6b92b);color:#3a2600;font-weight:700;text-align:left');
+      n.className = 'hz-swbusy-notice'; n.appendChild(el('div', '📢 ' + String(N.title || '公告'), 'font-weight:900'));
+      for (var i = 0; i < N.lines.length && i < 12; i++) n.appendChild(el('div', String(N.lines[i] == null ? '' : N.lines[i])));
+      box.insertBefore(n, box.firstChild);
+    }).catch(function () { });
+  }
+  function panel(on) {   // 主程式還沒初始化開頭畫面：原始畫面一直藏著（CSS），改顯示這一塊
+    var p = d.getElementById('hz-swbusy');
+    if (!on) { if (p) p.remove(); return; }
+    if (!d.body) return;
+    if (!p) { p = el('div'); p.id = 'hz-swbusy'; p.appendChild(el('div')); d.body.appendChild(p); }
+    var box = p.firstChild, mode = busy ? 'busy' : 'load';
+    if (box.getAttribute('data-m') === mode) return;
+    box.setAttribute('data-m', mode); box.replaceChildren();
+    if (!busy) { box.appendChild(el('div', C.LOAD, 'opacity:.8')); return; }
+    box.appendChild(el('div', C.MSG, 'font-size:17px;font-weight:800;color:#ffd659'));
+    box.appendChild(el('div', C.EN, 'font-size:13px;opacity:.8;margin-top:4px'));
+    box.appendChild(reloadBtn());
+    notice(box);
+  }
+  function onButton(on) {   // 開頭畫面已經出來、按鈕卡在「載入中…」：按鈕文字換成忙碌訊息，下面加英文＋重新整理
+    var b = d.getElementById('sp-play'), s = b && b.querySelector('span'), x = d.getElementById('hz-swbusy-rl');
+    if (!b || !s) return;
+    if (on) {
+      if (!b.hasAttribute('data-hz-busy')) b.setAttribute('data-hz-busy', s.textContent || '');
+      if (s.textContent !== C.MSG) s.textContent = C.MSG;
+      if (!x) { x = el('div'); x.id = 'hz-swbusy-rl'; x.appendChild(el('div', C.EN, 'font-size:12px;opacity:.85;margin:6px 0 0')); x.appendChild(reloadBtn()); b.insertAdjacentElement('afterend', x); notice(x); }
+    } else if (b.hasAttribute('data-hz-busy')) {
+      if (s.textContent === C.MSG) s.textContent = b.getAttribute('data-hz-busy');
+      b.removeAttribute('data-hz-busy'); if (x) x.remove();
+    } else if (x) x.remove();
+  }
+  function bar(on) {   // 頁面能用了（程式在快取）但伺服器連不上（離線、維修）：首頁下方一條忙碌訊息＋重新整理，不擋操作
+    var x = d.getElementById('hz-swbusy-bar');
+    if (!on) { if (x) x.remove(); return; }
+    if (x || !d.body) return;
+    x = el('div'); x.id = 'hz-swbusy-bar';
+    x.appendChild(el('div', C.MSG, 'font-weight:800;color:#ffd659')); x.appendChild(el('div', C.EN, 'font-size:12px;opacity:.85'));
+    x.appendChild(reloadBtn()); d.body.appendChild(x);
+  }
+  function tick() {
+    var now = Date.now();
+    if (!stuck()) {
+      busy = false; panel(false); onButton(false); try { d.documentElement.classList.remove('hz-wd'); } catch (e) { }
+      // 開頭畫面好了：status.json 有成功過一次就收工；連續 BUSY_MS 都沒成功 → 下方忙碌條（成功一次就拿掉、收工）
+      if (okAt) { bar(false); clearInterval(iv); return; }
+      if (now - t0 >= C.PROBE_AFTER && now - lastProbe >= C.PROBE_EVERY) probe();
+      bar(now - t0 >= C.BUSY_MS && !!d.body && d.body.classList.contains('sp-on'));
+      return;
+    }
+    if (now - t0 >= C.PROBE_AFTER && now - lastProbe >= C.PROBE_EVERY) probe();
+    busy = failed || (now - t0 >= C.BUSY_MS && now - okAt >= C.BUSY_MS) || (!ready() && now - t0 >= C.NOT_READY_MS);
+    if (busy) askSw();
+    if (!ready()) { panel(true); onButton(false); } else { panel(false); onButton(busy); }
+  }
+  iv = setInterval(tick, 1000);
+  return { tick: tick, state: function () { return { busy: busy, failed: failed, stuck: stuck(), okAt: okAt }; } };
+})({"MSG":"伺服器維修或忙碌中，請稍後重新整理","EN":"Server under maintenance or busy — please reload in a moment","LOAD":"載入中… / Loading…","BTN":"重新整理 / Reload","LOADING":"^(載入中|Cargando|Loading)","BUSY_MS":8000,"NOT_READY_MS":60000,"PROBE_EVERY":3000,"PROBE_TIMEOUT":4000,"PROBE_AFTER":1500,"RK":"hz-swnav-reload","RELOAD_GAP":60000},window);</script>
+  </head>
+  <body><input type="checkbox" id="ro-nx" aria-hidden="true" tabindex="-1" style="position:absolute;opacity:0;width:0;height:0;pointer-events:none"><style>#ro-nx:checked~#ro-notice{display:none!important}</style><div id="ro-notice" style="position:fixed;left:0;right:0;top:0;z-index:2147483000;padding:calc(env(safe-area-inset-top,0px) + 8px) 12px 8px;background:linear-gradient(180deg,#ffe27a,#f6b92b);color:#3a2600;font:700 clamp(12px,3.4vw,15px)/1.5 system-ui,-apple-system,'Noto Sans TC','Microsoft JhengHei',sans-serif;text-align:center;box-shadow:0 2px 12px rgba(0,0,0,.4)"><div style="font-weight:900;font-size:1.06em">📢 伺服器修正更新中（約 15 分鐘）</div><div>20:50 起進行約 15 分鐘的修正更新，修好今天的卡頓與連線問題。期間可能連不上，可以先離線遊玩，連回來會自動同步；完成後重新整理頁面。更新完成後會發放大禮包，請留意信箱！</div><div>Server fix update from 20:50 (~15 min). You can play offline; progress syncs when you reconnect. A big gift pack will be sent afterwards!</div><label for="ro-nx" id="ro-notice-x" role="button" aria-label="關閉公告" style="display:block;width:max-content;margin:8px auto 0;min-width:120px;height:40px;line-height:40px;padding:0 18px;border:0;border-radius:999px;background:#3a2600;color:#ffe27a;font:900 15px system-ui,-apple-system,'Noto Sans TC',sans-serif;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none">✕ 知道了，關閉</label></div><script>(function(){var k="ro-notice-id-fix-1203l",el=document.getElementById('ro-notice'),cb=document.getElementById('ro-nx');try{if(localStorage.getItem(k)){el.remove();cb&&cb.remove();return}}catch(e){}document.getElementById('ro-notice-x').addEventListener('click',function(ev){try{localStorage.setItem(k,'1')}catch(e){}if(cb)cb.checked=true;el.remove()})})()</script>
+    <!-- Cloudflare no cifra los correos de la página (su script no corre en la ventana del aviso legal del juego) -->
+    
+    <div id="stage"></div>
+
+    <div id="run-labels"></div>
+    <div id="party-wait" class="hidden"></div>
+    <div id="loot-rolls"></div>
+    <div id="hud" class="hidden">
+      <div id="basic-info">
+        <div class="hud-portrait"><img id="hud-portrait" alt=""><span class="hud-lv">Lv <b id="lv">1</b></span></div>
+        <div class="hud-bars">
+          <div class="hud-name" id="hud-name">劍士</div>
+          <div class="bar hp"><div id="hp-fill"></div><span id="hp-text">0 / 0</span></div>
+          <div class="hud-exp"><span>EXP</span><div class="bar exp"><div id="exp-fill"></div></div><span id="exp-text">0.0%</span></div>
+        </div>
+      </div>
+      <div id="buffs"></div>
+      <div id="timer-box">
+        <div id="timer">00:00</div>
+        <div class="hud-chips">
+          <span class="chip" id="kills">☠ 0</span>
+          <span class="chip" id="zeny"><img id="zeny-icon" alt=""><span id="zeny-text">0</span><small id="chest-cost"></small></span>
+        </div>
+        <div id="weather"></div>
+      </div>
+      <div id="minimap" class="ro-window">
+        <div class="ro-title"><span id="minimap-name"></span> <span id="minimap-coords"></span></div>
+        <canvas></canvas>
+        <div class="mm-zoom"><button class="ro-btn small" data-zoom="out" aria-label="小地圖拉遠">−</button><button class="ro-btn small" data-zoom="in" aria-label="小地圖拉近">+</button></div>
+      </div>
+      <div id="skillbar"></div>
+      <div id="runitems"></div>
+      <div id="toasts"></div>
+      <div id="boss-bar" class="hidden"></div>
+      <div id="announce"></div>
+      <div id="quest" class="hidden"><small>任務</small><b id="quest-text"></b></div>
+    </div>
+
+    <div id="story" class="hidden">
+      <div class="story-bar top"></div>
+      <div class="story-bar bottom"></div>
+      <div class="story-box">
+        <canvas id="story-face" width="96" height="96"></canvas>
+        <div class="story-body"><b id="story-name"></b><p id="story-text"></p></div>
+        <small class="story-next">▶ <span class="desktop-only">空白鍵 / 滑鼠點擊</span></small>
+      </div>
+    </div>
+
+    <div id="lobby-ui" class="hidden">
+      <div id="lobby-labels"></div>
+      <div id="lobby-place"><b>普隆德拉</b><small>噴水池廣場</small><small id="lobby-online"></small></div>
+      <div id="lobby-actions">
+        <button class="ro-btn" id="lobby-friends">好友 <span id="lobby-friends-on" class="fr-badge on hidden"></span><span id="lobby-friends-n" class="fr-badge hidden"></span></button>
+        <button class="ro-btn" id="lobby-char">角色 <kbd class="desktop-only">C</kbd></button>
+        <button class="ro-btn" id="lobby-switch">更換角色 <kbd class="desktop-only">X</kbd></button>
+        <button class="ro-btn" id="lobby-options" aria-label="選項">⚙ <kbd class="desktop-only">Esc</kbd></button>
+      </div>
+      <button id="chat-toggle" class="touch-only hidden" aria-label="聊天">💬<span id="chat-unread" class="hidden"></span></button>
+      <div id="party-frame" class="hidden"></div>
+      <div id="lobby-chat" class="hidden">
+        <div id="chat-tabs"></div>
+        <div id="chat-log"></div>
+        <form id="chat-form" autocomplete="off">
+          <button type="button" id="chat-channel" class="chat-ch local" title="換頻道（Tab）">頻道</button>
+          <input id="chat-input" type="text" enterkeyhint="send" placeholder="按 Enter 輸入訊息" />
+          <button type="button" id="chat-emote" title="表情" aria-label="表情">☺</button>
+        </form>
+        <div id="emote-panel" class="hidden"></div>
+      </div>
+      <button id="lobby-prompt" class="hidden"></button>
+    </div>
+
+    <div id="npc-dialog" class="overlay hidden">
+      <div class="ro-window npc-window">
+        <div class="ro-title" id="npc-name"></div>
+        <div class="ro-body"><div id="npc-text" class="npc-text"></div></div>
+        <div class="btn-row pad" id="npc-options"></div>
+      </div>
+    </div>
+
+    <!-- amigos de la plaza (friends.ts) -->
+    <div id="friends" class="overlay hidden">
+      <div class="ro-window friends-window">
+        <div class="ro-title">好友 <small id="fr-count"></small></div>
+        <div class="ro-body">
+          <form id="fr-form" autocomplete="off">
+            <input id="fr-name" type="text" maxlength="16" enterkeyhint="send" placeholder="角色名稱" />
+            <button class="ro-btn primary" type="submit">加入</button>
+          </form>
+          <div id="fr-msg" class="fr-msg"></div>
+          <div id="fr-body"></div>
+        </div>
+        <div class="btn-row pad"><span class="spacer"></span><button class="ro-btn" id="fr-close">關閉</button></div>
+      </div>
+    </div>
+
+    <!-- inspeccionar a otro jugador del lobby (inspect.ts): su equipo, estadísticas y récord, sin poder tocar nada -->
+    <div id="inspect" class="overlay hidden">
+      <div class="ro-window inspect-window">
+        <div class="ro-title" id="ins-title"></div>
+        <div class="ro-body panel-body">
+          <div class="ins-head" id="ins-head"></div>
+          <div class="tabs ins-tabs">
+            <button class="tab-btn active" data-tab="equip">裝備</button>
+            <button class="tab-btn" data-tab="stats">狀態</button>
+            <button class="tab-btn" data-tab="job">職業</button>
+          </div>
+          <div id="ins-tab-equip" class="ins-tab">
+            <div class="ins-equip" id="ins-equip">
+              <div class="equip-col" id="ins-slots-left"></div>
+              <div class="equip-col" id="ins-slots-right"></div>
+            </div>
+            <div id="ins-detail" class="inv-box"></div>
+          </div>
+          <div id="ins-tab-stats" class="ins-tab off">
+            <div class="ins-stats">
+              <div class="status-box"><div class="box-title">素質</div><div id="ins-prim"></div></div>
+              <div class="status-box"><div class="box-title">遊戲中</div><div id="ins-derived" class="stat-grid"></div></div>
+              <div class="status-box"><div class="box-title">最佳紀錄</div><div id="ins-record" class="ins-record"></div></div>
+            </div>
+          </div>
+          <div id="ins-tab-job" class="ins-tab off">
+            <div id="ins-trees" class="talent-trees"></div>
+            <div id="ins-job-detail" class="inv-box hidden"></div>
+          </div>
+        </div>
+        <div class="btn-row pad"><span class="spacer"></span><button class="ro-btn primary" id="ins-close">關閉</button></div>
+      </div>
+    </div>
+
+    <!-- comercio con otro jugador del lobby (trade.ts): las dos ofertas, tu inventario y un chat entre los dos -->
+    <div id="trade" class="overlay hidden">
+      <div class="ro-window trade-window">
+        <div class="ro-title" id="tr-title"></div>
+        <div class="ro-body panel-body">
+          <div class="tr-sides">
+            <div class="tr-side">
+              <div class="box-title">你提供 <span id="tr-my-state"></span></div>
+              <div id="tr-mine-items" class="item-grid tr-items"></div>
+              <label class="tr-kafra">卡普拉點數 <input id="tr-kafra" type="number" min="0" step="1" inputmode="numeric" /> <span id="tr-kafra-have" class="muted"></span></label>
+            </div>
+            <div class="tr-side">
+              <div class="box-title"><span id="tr-their-title"></span> <span id="tr-their-state"></span></div>
+              <div id="tr-theirs-items" class="item-grid tr-items"></div>
+              <div class="tr-kafra" id="tr-their-kafra"></div>
+            </div>
+          </div>
+          <div id="tr-note" class="tr-note muted"></div>
+          <div class="inv-box tr-inv-box">
+            <div class="box-title">你的背包</div>
+            <div id="tr-filters" class="inv-filters"></div>
+            <div id="tr-inv" class="item-grid tr-inv"></div>
+          </div>
+          <div class="tr-chat">
+            <div id="tr-log" class="tr-log"></div>
+            <form id="tr-form" autocomplete="off"><input id="tr-input" type="text" maxlength="120" enterkeyhint="send" placeholder="傳訊息給對方…" /></form>
+          </div>
+        </div>
+        <div class="btn-row pad">
+          <button class="ro-btn" id="tr-cancel">取消</button><span class="spacer"></span>
+          <button class="ro-btn" id="tr-lock">OK</button>
+          <button class="ro-btn primary" id="tr-confirm">交易</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="charselect" class="overlay menu hidden">
+      <div class="brand"><div class="brand-name"><span>RO</span><b>Survivors</b></div><small>以仙境傳說為靈感的 Survivors 遊戲</small></div>
+      <div class="ro-window select-window">
+        <div class="ro-title">角色選擇</div>
+        <div class="ro-body">
+          <div id="slots"></div>
+          <div id="slot-info" class="info-panel"></div>
+          <div class="btn-row">
+            <button class="ro-btn" id="btn-delete">刪除</button>
+            <button class="ro-btn" id="btn-options">⚙ 設定</button>
+            <span class="spacer"></span>
+            <button class="ro-btn" id="btn-create">建立</button>
+            <button class="ro-btn primary" id="btn-play">開始遊戲</button>
+          </div>
+        </div>
+      </div>
+      <!-- barra de perfil (profile.ts): retrato, cuenta, crear cuenta si es de invitado y salir a la portada -->
+      <div id="profile-bar">
+        <button id="pb-portrait" title="換頭像"><canvas width="128" height="128"></canvas><span class="pb-edit">✎</span></button>
+        <div class="pb-panel">
+          <div class="pb-name"><b id="pb-name">訪客</b> <small id="pb-kind"></small></div>
+          <div class="pb-ach"><span>成就</span><div class="bar exp"><div id="pb-ach-fill"></div></div><span id="pb-ach-text"></span></div>
+          <div class="pb-row">
+            <span class="pb-kafra" id="pb-kafra"></span><span class="spacer"></span>
+            <button class="ro-btn small primary" id="pb-register">建立帳號</button>
+            <button class="ro-btn small" id="pb-exit" title="回到標題畫面">離開</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- aviso legal dentro del juego (splash.ts): el texto se carga de legal.html, que sigue siendo su página -->
+    <div id="legal-popup" class="overlay hidden">
+      <div class="ro-window legal-window">
+        <div class="ro-title">法律聲明、規範與隱私權</div>
+        <div class="ro-body" id="legal-body"></div>
+        <div class="btn-row pad">
+          <a class="legal-open" href="legal.html" target="_blank">另開新頁面 ↗</a><span class="spacer"></span>
+          <button class="ro-btn primary" id="legal-close">關閉</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- novedades (news.ts): el CHANGELOG.md del repositorio, empaquetado con el juego -->
+    <div id="news-popup" class="overlay hidden">
+      <div class="ro-window news-window">
+        <div class="ro-title">最新消息</div>
+        <div class="news-main">
+          <div class="news-tabs hidden" id="news-tabs" role="tablist"></div>
+          <div class="ro-body" id="news-body"></div>
+        </div>
+        <div class="btn-row pad"><span class="spacer"></span><button class="ro-btn primary" id="news-close">關閉</button></div>
+      </div>
+    </div>
+
+    <!-- preguntas de seguridad al entrar (accountwin.ts): se configuran una sola vez -->
+    <div id="account-popup" class="overlay hidden">
+      <div class="ro-window acc-window">
+        <div class="ro-title">安全問題</div>
+        <div class="ro-body">
+          <!-- al entrar sin preguntas (cuenta de antes) o con las que le dimos desde el panel: por qué y lo importante -->
+          <div class="acc-intro" id="acc-intro">
+            <b>保護帳號安全</b>
+            <p class="acc-why" id="acc-why-none">如有需要，現在可以替帳號設定安全問題了。</p>
+            <p class="acc-why" id="acc-why-reset">你已透過遊戲團隊給的答案找回帳號。需要的話，現在就可以改設你自己的答案：屆時我們給的答案將失效。</p>
+            <p>本遊戲不需要電子郵件。萬一哪天忘了密碼， <b>找回帳號的唯一途徑</b> 就是完全照你現在設定的內容回答這 5 個問題。</p>
+            <p><b>把答案抄在安全的地方</b> 或者選擇你確定記得住的答案。</p>
+            <p>這些是選填的，但 <b>若不設定，就是永久決定</b>：我們不會再提供設定機會，而且一旦忘記密碼，帳號將無法找回。</p>
+          </div>
+          <form class="acc-section" id="acc-questions" autocomplete="off">
+            <fieldset class="sp-form">
+              <div class="rq-head">安全問題</div>
+              <div class="rq-list" data-questions></div>
+              <div class="sp-error" aria-live="polite"></div>
+              <div class="btn-row acc-q-buttons"><button class="ro-btn" type="button" id="acc-decline">我不需要安全問題</button><span class="spacer"></span><button class="ro-btn primary" type="submit">儲存提問</button></div>
+            </fieldset>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div id="portrait-picker" class="overlay hidden">
+      <div class="ro-window pb-window">
+        <div class="ro-title">挑選你的頭像</div>
+        <div class="ro-body"><div id="pb-grid" class="pb-grid"></div></div>
+        <div class="btn-row pad"><span class="spacer"></span><button class="ro-btn primary" id="pb-close">關閉</button></div>
+      </div>
+    </div>
+
+    <div id="charcreate" class="overlay menu hidden">
+      <div class="ro-window create-window">
+        <div class="ro-title">建立角色</div>
+        <div class="ro-body create-body">
+          <div class="preview-col">
+            <canvas id="cc-preview" width="200" height="230"></canvas>
+            <div class="btn-row center">
+              <button class="ro-btn small" id="cc-rot-l" title="旋轉">⟲</button>
+              <button class="ro-btn small" id="cc-anim">待機</button>
+              <button class="ro-btn small" id="cc-rot-r" title="旋轉">⟳</button>
+            </div>
+            <div id="cc-jobinfo" class="info-panel"></div>
+          </div>
+          <div class="form-col">
+            <label class="field">名稱 <input id="cc-name" maxlength="16" autocomplete="off" spellcheck="false" /></label>
+            <div class="field">性別
+              <div class="seg"><button class="ro-btn small" data-gender="m">♂ 男</button><button class="ro-btn small" data-gender="f">♀ 女</button></div>
+            </div>
+            <div class="field">職業 <div id="cc-jobs"></div></div>
+            <div class="field">髮型
+              <div class="stepper"><button class="ro-btn small" id="cc-hair-prev">◀</button><span id="cc-hair">1</span><button class="ro-btn small" id="cc-hair-next">▶</button></div>
+            </div>
+            <div class="field">髮色 <div id="cc-haircolors" class="swatches"></div></div>
+            <div class="field">衣服顏色 <div id="cc-clothcolors" class="swatches"></div></div>
+            <div class="field">素質 <span class="cc-stat-left">可用點數： <b id="cc-stat-left">48</b></span>
+              <div id="cc-stats" class="cc-stats"></div>
+              <div id="cc-stat-desc" class="cc-stat-desc hidden"></div>
+            </div>
+            <div id="cc-error" class="error"></div>
+          </div>
+        </div>
+        <div class="btn-row pad">
+          <button class="ro-btn" id="cc-random">隨機</button>
+          <span class="spacer"></span>
+          <button class="ro-btn" id="cc-cancel">取消</button>
+          <button class="ro-btn primary" id="cc-ok">建立</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="charpanel" class="overlay menu hidden">
+      <div class="ro-window panel-window">
+        <div class="ro-title" id="cp-title">角色</div>
+        <div class="ro-body panel-body">
+          <div class="cp-header">
+            <b class="cp-lv" id="cp-level">Base Lv 1</b>
+            <div class="bar exp cp-exp"><div id="cp-exp-fill"></div></div>
+            <div id="cp-exp-text" class="muted"></div>
+            <div id="cp-stat-points"></div>
+            <b class="cp-lv" id="cp-job-level">Job Lv 1</b>
+            <div class="bar exp job cp-exp"><div id="cp-job-exp-fill"></div></div>
+            <div id="cp-job-exp-text" class="muted"></div>
+            <div id="cp-points"></div>
+          </div>
+          <div class="cp-tabrow">
+          <div class="tabs">
+            <button class="tab-btn active" data-tab="equip">裝備</button>
+            <button class="tab-btn" data-tab="inv">背包</button>
+            <button class="tab-btn" data-tab="cards">卡片</button>
+            <button class="tab-btn" data-tab="pets">寵物</button>
+            <button class="tab-btn" data-tab="stats">狀態</button>
+            <button class="tab-btn" data-tab="talents">職業</button>
+          </div>
+          <div id="cp-gs" class="gs-total"></div>
+          </div>
+          <div id="cp-tab-equip" class="tab">
+            <div class="equip-layout">
+              <div class="equip-col" id="cp-slots-left"></div>
+              <div class="equip-center">
+                <canvas id="cp-avatar" width="176" height="220"></canvas>
+              </div>
+              <div class="equip-col" id="cp-slots-right"></div>
+            </div>
+            <div class="eq-work">
+              <div id="cp-eq-current" class="inv-box"></div>
+              <div id="cp-eq-cmp" class="inv-box"></div>
+              <div class="inv-box"><div class="box-title" id="cp-eq-list-title"></div><div id="cp-eq-list" class="cand-list"></div></div>
+            </div>
+          </div>
+          <div id="cp-tab-inv" class="tab hidden">
+            <div class="browse-layout">
+              <div class="inv-box"><div class="box-title">背包 <span id="cp-kafra" class="kafra"></span></div><div id="cp-inv-filters" class="inv-filters"></div><div id="cp-inventory" class="item-grid"></div></div>
+              <div id="cp-inv-detail" class="inv-box browse-detail"></div>
+            </div>
+          </div>
+          <div id="cp-tab-cards" class="tab hidden">
+            <div class="browse-layout">
+              <div class="inv-box"><div class="box-title">卡片</div><div id="cp-card-filters" class="inv-filters"></div><div id="cp-cards" class="item-grid"></div></div>
+              <div id="cp-card-detail" class="inv-box browse-detail"></div>
+            </div>
+          </div>
+          <div id="cp-tab-pets" class="tab hidden">
+            <div class="browse-layout">
+              <div class="inv-box"><div class="box-title">寵物 <small id="cp-pet-count"></small></div><div id="cp-pets" class="item-grid"></div></div>
+              <div id="cp-pet-detail" class="inv-box browse-detail"></div>
+            </div>
+          </div>
+          <div id="cp-tab-stats" class="tab hidden">
+            <div class="status-layout">
+              <div class="status-box"><div class="box-title">素質</div><div id="cp-radar" class="radar"></div><div id="cp-prim"></div><div class="status-left">可用點數： <b id="cp-prim-left">0</b></div></div>
+              <div class="status-box"><div class="box-title">遊戲中</div><div id="cp-derived" class="stat-grid"></div></div>
+            </div>
+            <div id="cp-stats" class="stat-strip"></div>
+            <div class="btn-row cp-reset-row"><span class="muted desktop-only">+：增加 · 右鍵點 +：增加 10 · −：減少</span><span class="muted touch-only">+：增加 · −：減少</span><span class="spacer"></span><button class="ro-btn small" id="cp-stat-reset">素質重設</button></div>
+          </div>
+          <div id="cp-tab-talents" class="tab hidden">
+            <div id="cp-trees" class="talent-trees"></div>
+            <div class="btn-row cp-reset-row"><span class="muted desktop-only">點擊：加點 · 右鍵：減點</span><span class="muted touch-only">點擊天賦查看說明並加點或減點</span><span class="spacer"></span><button class="ro-btn small" id="cp-reset">重置天賦</button></div>
+          </div>
+        </div>
+        <!-- a los campos se sale desde el capitán de expediciones del lobby -->
+        <div class="btn-row pad cp-foot">
+          <button class="ro-btn" id="cp-back">更換角色</button>
+        </div>
+      </div>
+      <div id="cp-sock" class="sock-overlay hidden">
+        <div class="ro-window sock-window">
+          <div class="ro-title">鑲嵌卡片</div>
+          <div class="ro-body" id="cp-sock-body"></div>
+          <div class="btn-row pad"><span class="spacer"></span><button class="ro-btn primary" id="cp-sock-done">完成</button></div>
+        </div>
+      </div>
+      <div id="tooltip" class="tooltip hidden"></div>
+    </div>
+
+    <!-- elegir mejora u objeto (picker.ts): cartas sobre fondo negro, con el aura en el canvas de detrás -->
+    <div id="picker" class="hidden">
+      <canvas id="pk-aura"></canvas>
+      <div class="pk-inner">
+        <div class="pk-head">
+          <div id="pk-title"></div>
+          <div id="pk-gain" class="hidden"></div>
+          <div id="pk-sub"></div>
+        </div>
+        <div id="lu-sockets" class="hidden"></div>
+        <div id="pk-cards"></div>
+        <div id="pk-hint"></div>
+      </div>
+    </div>
+
+    <div id="stages" class="overlay hidden">
+      <div class="ro-window stages-window">
+        <div class="ro-title">遠征</div>
+        <div class="ro-body stages-body">
+          <div class="stg-side"><div id="stg-gs" class="stg-gs"></div><div id="stg-list" class="stg-list"></div></div>
+          <div id="stg-detail" class="stg-detail"></div>
+        </div>
+        <div class="btn-row pad">
+          <button class="ro-btn" id="stg-close">關閉</button>
+          <span class="spacer"></span>
+          <button class="ro-btn stg-go hidden" id="stg-skip">跳過劇情</button>
+          <button class="ro-btn stg-go hidden" id="stg-story">劇情</button>
+          <button class="ro-btn primary stg-go" id="stg-go">出發</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="shop" class="overlay hidden">
+      <div class="ro-window shop-window">
+        <div class="ro-title">礦石商人</div>
+        <div class="ro-body">
+          <div class="shop-top">
+            <div class="tabs"><button class="tab-btn active" data-shop="sell">販賣</button><button class="tab-btn" data-shop="buy">購買</button></div>
+            <span id="shop-kafra" class="kafra"></span>
+          </div>
+          <div id="shop-sell">
+            <div id="shop-filters" class="inv-filters"></div>
+            <div id="shop-quality" class="shop-quality"></div>
+            <div id="shop-items" class="item-grid shop-grid"></div>
+            <div id="shop-info" class="info-panel"></div>
+          </div>
+          <div id="shop-buy" class="hidden"></div>
+        </div>
+        <div class="btn-row pad">
+          <span id="shop-total" class="shop-total"></span>
+          <span class="spacer"></span>
+          <button class="ro-btn" id="shop-close">關閉</button>
+          <button class="ro-btn primary" id="shop-sell-btn">販賣</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="chronicle" class="overlay hidden">
+      <div class="ro-window chronicle-window">
+        <div class="ro-title">功績記錄者</div>
+        <div class="ro-body">
+          <div class="shop-top">
+            <div class="tabs"><button class="tab-btn active" data-chr="perks">強化</button><button class="tab-btn" data-chr="log">成就</button></div>
+            <span id="chr-points" class="kafra"></span>
+          </div>
+          <div id="chr-perks"></div>
+          <div id="chr-log-tab" class="hidden">
+            <div id="chr-filters" class="inv-filters"></div>
+            <div id="chr-log" class="chr-list chr-scroll"></div>
+          </div>
+        </div>
+        <div class="btn-row pad">
+          <span class="spacer"></span>
+          <button class="ro-btn" id="chr-close">關閉</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- el Guardián de la Endless Tower (towerkeeper.ts): con la forma del selector de stages -->
+    <div id="towerkeeper" class="overlay hidden">
+      <div class="ro-window stages-window">
+        <div class="ro-title">塔守衛</div>
+        <div class="ro-body stages-body">
+          <div class="stg-side"><div id="tk-nav" class="stg-list"></div></div>
+          <div id="tk-detail" class="stg-detail"></div>
+        </div>
+        <div class="btn-row pad">
+          <span class="spacer"></span>
+          <button class="ro-btn" id="tk-close">關閉</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="petkeeper" class="overlay hidden">
+      <div class="ro-window chronicle-window">
+        <div class="ro-title">寵物飼育員</div>
+        <div class="ro-body">
+          <div class="shop-top">
+            <div class="tabs"><button class="tab-btn active" data-pk="acc">飾品</button><button class="tab-btn" data-pk="evo">進化</button></div>
+            <span id="pk-kafra" class="kafra"></span>
+          </div>
+          <div id="pk-list" class="chr-list chr-scroll pk-list"></div>
+          <div id="pk-note" class="info-panel"></div>
+        </div>
+        <div class="btn-row pad">
+          <span class="spacer"></span>
+          <button class="ro-btn" id="pk-close">關閉</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="mailbox" class="overlay hidden">
+      <div class="ro-window chronicle-window">
+        <div class="ro-title">郵差</div>
+        <div class="ro-body mb-body-wrap">
+          <div id="mb-list" class="chr-list chr-scroll mb-list"></div>
+          <div id="mb-read" class="info-panel mb-read"></div>
+          <div id="mb-note" class="mb-note"></div>
+        </div>
+        <div class="btn-row pad">
+          <button class="ro-btn" id="mb-delete" hidden>刪除信件</button>
+          <span class="spacer"></span>
+          <button class="ro-btn primary" id="mb-claim" hidden>領取</button>
+          <button class="ro-btn" id="mb-close">關閉</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="stylist" class="overlay hidden">
+      <div class="ro-window stylist-window">
+        <div class="ro-title">造型師</div>
+        <div class="ro-body create-body">
+          <div class="preview-col">
+            <canvas id="st-preview" width="200" height="230"></canvas>
+            <div class="btn-row center">
+              <button class="ro-btn small" id="st-rot-l" title="旋轉">⟲</button>
+              <button class="ro-btn small" id="st-rot-r" title="旋轉">⟳</button>
+            </div>
+          </div>
+          <div class="form-col">
+            <div class="field">髮型
+              <div class="stepper"><button class="ro-btn small" id="st-hair-prev">◀</button><span id="st-hair">1</span><button class="ro-btn small" id="st-hair-next">▶</button></div>
+            </div>
+            <div class="field">髮色 <div id="st-haircolors" class="swatches"></div></div>
+            <div class="field">衣服顏色 <div id="st-clothcolors" class="swatches"></div></div>
+            <div id="st-note" class="info-panel"></div>
+          </div>
+        </div>
+        <div class="btn-row pad">
+          <button class="ro-btn" id="st-reset">復原</button>
+          <span class="spacer"></span>
+          <button class="ro-btn" id="st-close">關閉</button>
+          <button class="ro-btn primary" id="st-ok">套用</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- el Bibliotecario (wiki.ts): la wiki del juego, con la forma del selector de stages -->
+    <div id="wiki" class="overlay hidden">
+      <div class="ro-window stages-window wiki-window">
+        <div class="ro-title">普隆德拉的圖書館員</div>
+        <div class="ro-body stages-body wiki-body">
+          <div class="stg-side">
+            <input id="wk-search" class="wk-search" type="search" autocomplete="off" spellcheck="false" placeholder="在 Wiki 中搜尋…" />
+            <div id="wk-nav" class="stg-list wk-nav"></div>
+          </div>
+          <div id="wk-detail" class="stg-detail wk-detail"></div>
+        </div>
+        <div class="btn-row pad">
+          <span class="spacer"></span>
+          <button class="ro-btn" id="wk-close">關閉</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="smith" class="overlay hidden">
+      <div class="ro-window smith-window">
+        <div class="ro-title">鐵匠忽克連</div>
+        <div class="ro-body smith-body">
+          <div class="smith-side">
+            <div id="smith-filters" class="inv-filters"></div>
+            <div id="smith-list" class="cand-list"></div>
+          </div>
+          <div id="smith-detail" class="smith-detail"></div>
+        </div>
+        <div class="btn-row pad">
+          <button class="ro-btn" id="smith-close">關閉</button>
+          <span class="spacer"></span>
+          <button class="ro-btn primary" id="smith-go">精煉</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="pause" class="overlay hidden">
+      <div class="ro-window small-window">
+        <div class="ro-title">暫停</div>
+        <div class="ro-body center">
+          <button class="ro-btn" id="btn-resume">繼續</button>
+          <button class="ro-btn" id="btn-pause-options">選項</button>
+          <button class="ro-btn" id="btn-quit">回到主選單</button>
+          <button class="ro-btn hidden" id="btn-endrun">結束這局</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="gameover" class="overlay hidden">
+      <div class="ro-window summary-window">
+        <div class="ro-title" id="go-title">你陣亡了</div>
+        <div class="ro-body center">
+          <div id="go-stats"></div>
+        </div>
+        <div class="btn-row pad"><button class="ro-btn primary" id="btn-restart">回到角色</button></div>
+      </div>
+    </div>
+
+    <div id="options" class="overlay hidden">
+      <div class="ro-window options-window">
+        <div class="ro-title">選項</div>
+        <div class="ro-body">
+          <div class="tabs" id="opt-tabs"></div>
+          <div id="opt-body"></div>
+        </div>
+        <div class="btn-row pad">
+          <button class="ro-btn" id="opt-defaults">還原為預設值</button>
+          <button class="ro-btn hidden" id="opt-install">安裝</button>
+          <span class="spacer"></span>
+          <button class="ro-btn primary" id="opt-close">關閉</button>
+          <small class="opt-version" id="opt-version"></small>
+        </div>
+      </div>
+    </div>
+
+    <div id="skill-tip" class="tooltip skill-tip hidden"></div>
+
+    <div id="drop-reveal" class="hidden"></div>
+
+    <!-- portada (splash.ts): Prontera de fondo, el logo y la ventana para entrar; hace de pantalla de carga -->
+    <div id="splash">
+      <div class="sp-bg"></div>
+      <div class="sp-veil"></div>
+      <canvas id="sp-parade"></canvas>
+      <canvas id="sp-parade-fly"></canvas>
+      <div class="sp-motes"></div>
+      <div class="sp-logo">
+        <div class="sp-logo-name"><span>RO</span><b>Survivors</b></div>
+        <small>以仙境傳說為靈感的 Survivors 遊戲</small>
+        <div class="sp-tags"><span class="sp-tag">BETA</span><span class="sp-tag light">ro.hans-webgametw.com</span></div>
+      </div>
+      <div class="ro-window sp-card">
+        <div class="ro-title">普隆德拉等著你</div>
+        <div class="ro-body">
+          <div class="sp-tabs" role="tablist">
+            <button role="tab" data-sp-tab="guest" class="active">訪客</button>
+            <button role="tab" data-sp-tab="login">進入</button>
+            <button role="tab" data-sp-tab="register">建立帳號</button>
+          </div>
+          <!-- invitado: la partida vive en este navegador, como hasta ahora -->
+          <div class="sp-pane" data-sp-pane="guest">
+            <div class="sp-feat online-only"><img src="assets/items/1101.png" alt="" />選擇職業、拿起武器、撐過怪物潮。免下載。</div>
+            <div class="sp-feat online-only"><img src="assets/items/501.png" alt="" />角色和裝備會保存在此瀏覽器裡。</div>
+            <div class="sp-feat online-only"><img src="assets/items/2220.png" alt="" />擁有帳號就能在廣場交易，也能在任何地方玩你的角色。</div>
+            <!-- versión offline (offline.ts): se juega solo, en este PC -->
+            <div class="sp-feat offline-only"><img src="assets/items/1101.png" alt="" />選好職業、拿起武器，撐過怪物潮。</div>
+            <div class="sp-feat offline-only"><img src="assets/items/501.png" alt="" />離線版：一個人玩，不需要連線。</div>
+            <div class="sp-feat offline-only"><img src="assets/items/2220.png" alt="" />角色和身上的裝備都存在這台電腦裡。</div>
+            <button class="ro-btn primary sp-submit" id="sp-play" disabled><i class="sp-fill"></i><span>載入中…</span></button>
+            <!-- con la sesión de una cuenta guardada: cerrarla y volver a Invitado / Entrar / Crear cuenta -->
+            <button class="ro-btn small sp-leave hidden" id="sp-leave" type="button">離開</button>
+            <button class="ro-btn small sp-client-update offline-only" id="sp-update">更新用戶端</button>
+          </div>
+          <!-- cuentas (usuario + contraseña, sin email): account.ts -->
+          <form class="sp-pane hidden" data-sp-pane="login" id="sp-login" autocomplete="on">
+            <fieldset class="sp-form">
+              <label class="sp-field">帳號 <input name="username" autocomplete="username" maxlength="16" spellcheck="false" /></label>
+              <label class="sp-field">密碼 <input name="password" type="password" autocomplete="current-password" /></label>
+              <div class="sp-error" aria-live="polite"></div>
+              <button class="ro-btn primary sp-submit" type="submit">進入</button>
+            </fieldset>
+            <button class="sp-link" type="button" id="sp-forgot">忘了密碼？</button>
+          </form>
+          <!-- contraseña olvidada (no es una pestaña: se llega desde Entrar): usuario + las 5 preguntas de seguridad -->
+          <div class="sp-pane hidden" data-sp-pane="recover">
+            <!-- paso 1: usuario + las 5 respuestas (3 intentos fallidos por cuenta cada 7 días) -->
+            <form id="sp-recover" autocomplete="off">
+              <fieldset class="sp-form">
+                <small class="sp-note rq-help">請回答帳號的 5 道安全問題。全部答對就能設定新密碼。每週可嘗試 3 次。</small>
+                <label class="sp-field">帳號 <input name="username" autocomplete="username" maxlength="16" spellcheck="false" /></label>
+                <div class="rq-list" data-questions></div>
+                <div class="sp-error" aria-live="polite"></div>
+                <button class="ro-btn primary sp-submit" type="submit">確認答案</button>
+              </fieldset>
+            </form>
+            <!-- paso 2: respuestas correctas → contraseña nueva, dos veces -->
+            <form id="sp-reset" class="hidden" autocomplete="on">
+              <fieldset class="sp-form">
+                <div class="sp-ok">答案正確。請設定新密碼。</div>
+                <input name="username" autocomplete="username" hidden />
+                <label class="sp-field">新密碼 <input name="password" type="password" autocomplete="new-password" minlength="8" /></label>
+                <label class="sp-field">確認密碼 <input name="password2" type="password" autocomplete="new-password" minlength="8" /></label>
+                <div class="sp-error" aria-live="polite"></div>
+                <button class="ro-btn primary sp-submit" type="submit">儲存後登入</button>
+              </fieldset>
+            </form>
+            <button class="sp-link" type="button" id="sp-recover-back">返回</button>
+          </div>
+          <form class="sp-pane hidden" data-sp-pane="register" id="sp-register" autocomplete="on">
+            <fieldset class="sp-form">
+              <label class="sp-field">帳號 <input name="username" autocomplete="username" maxlength="16" spellcheck="false" /></label>
+              <label class="sp-field">密碼 <input name="password" type="password" autocomplete="new-password" minlength="8" /></label>
+              <label class="sp-field">確認密碼 <input name="password2" type="password" autocomplete="new-password" minlength="8" /></label>
+              <!-- opcionales: sin ellas la cuenta no se puede recuperar, y es para siempre (splash.ts) -->
+              <div class="rq-head">安全問題 <small>（選填）</small></div>
+              <label class="sp-check"><input name="questions" type="checkbox" checked />設定安全問題，忘記密碼時才能找回</label>
+              <small class="sp-note rq-help" id="sp-rq-help">因為沒有電子郵件，一旦忘記密碼，這 5 個答案就是找回帳號的唯一途徑。請記牢，或抄在安全的地方。</small>
+              <div class="rq-list" data-questions></div>
+              <div class="rq-declined hidden" id="sp-rq-declined">若不設定安全問題，弄丟密碼後帳號將無法找回。這個決定無法更改：之後也不能再補設。</div>
+              <label class="sp-check"><input name="upload" type="checkbox" checked />將此裝置上的角色上傳到帳號</label>
+              <div class="sp-error" aria-live="polite"></div>
+              <button class="ro-btn primary sp-submit" type="submit">建立帳號</button>
+            </fieldset>
+            <small class="sp-note">訪客模式會上傳角色、裝備與卡片，但卡普拉點數和礦石不會上傳；上傳的東西可以使用，但無法交易。</small>
+          </form>
+          <!-- mantenimiento (maintenance.ts): por qué no se puede jugar ahora -->
+          <small class="sp-maint hidden" id="sp-maint"></small>
+          <small class="sp-soon hidden">帳號功能很快就會開放。目前請先用訪客身分遊玩。</small>
+          <small class="sp-status" id="sp-version"></small>
+        </div>
+      </div>
+      <div class="sp-foot">
+        <div class="sp-links"><a class="coffee" target="_blank" rel="noopener">☕ 請我喝咖啡</a><a class="discord" target="_blank" rel="noopener">Discord</a></div>
+        <p class="sp-legal">RO Survivors 是玩家自製的非官方免費同人作品，沒有廣告也沒有內購。本作與 Gravity Co., Ltd.、Lee Myoung-Jin（studio DTDS）及其授權方無任何關聯，亦未獲其贊助或認可。Ragnarok Online 及其角色、圖像與音樂皆為各自權利人所有。© Gravity Co., Ltd. &amp; Lee Myoung-Jin (studio DTDS).</p>
+        <p class="sp-meta"><a href="legal.html" target="_blank" id="sp-legal-link">法律聲明、規範與隱私權</a> · <a href="credits.html" target="_blank" id="sp-credits-link">製作名單</a> · <a href="https://discord.gg/7hDHFHfzS" target="_blank" rel="noopener">Discord 聯絡我們</a> · <span>同人遊戲，作者</span> <a href="https://x.com/Reven4nt" target="_blank" rel="noopener">Reven4nt</a></p>
+      </div>
+    </div>
+    <!-- arriba a la derecha (splash.ts): café, X y Discord (en escritorio; en móvil van en el pie) y el idioma. Fuera
+         del splash para quedar encima de la selección y la creación; en la plaza y en partida no sale -->
+    <div class="sp-top" id="sp-top">
+      <div class="sp-links sp-top-links"><a class="coffee" target="_blank" rel="noopener">☕ 請我喝咖啡</a><a class="discord" target="_blank" rel="noopener">Discord</a></div>
+      <!-- página de descargas (public/descargas.html): cliente de Windows offline y la app; no sale en la versión offline -->
+      <a class="sp-news-btn sp-dl-btn online-only" id="dl-btn" href="descargas.html" target="_blank" rel="noopener">下載</a>
+      <a class="sp-news-btn sp-dl-btn online-only" id="talents-btn" href="talents.html" target="_blank" rel="noopener">天賦</a>
+      <button class="sp-news-btn" id="news-btn">最新消息</button>
+      <div class="sp-lang" id="sp-lang">
+        <button class="sp-lang-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="語言"><b></b><i class="sp-caret"></i></button>
+        <ul class="sp-lang-list hidden" role="listbox"></ul>
+      </div>
+    </div>
+
+    <script src="hans-splash.js"></script>
+    <div id="loading" class="overlay hidden"><div class="loading-ring"></div><div class="loading-text">仙境傳說素材載入中…</div></div>
+
+    
+  
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a642d987dcd405ef',t:'MTc5NjMwMzgyNw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a642d987dcd405ef',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"82344b0ff63149de9b61a2df4622b772","r":1,"spa":2}' crossorigin="anonymous"></script>
+</body>
+</html>

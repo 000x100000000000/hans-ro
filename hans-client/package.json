@@ -1,0 +1,14 @@
+{
+  "name": "hans-client",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "python3 tools/apply_patches.py",
+    "serve": "node tools/dev-server.mjs --dir dist",
+    "serve:upstream": "node tools/dev-server.mjs --dir upstream",
+    "test": "node tests/run.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.49.0"
+  }
+}
