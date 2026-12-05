@@ -6,76 +6,78 @@ patch step that fixes client-side bugs found in the audit. It follows the same a
 `hauserJr/coffee-surviors` (`scripts/prepare-client.py`): exact-string patches that fail
 loudly if the upstream text changes.
 
-It does **not** include a game backend and is **not** meant to be deployed to Hans's live servers.
-The bundled dev server only mocks the pre-login endpoints (guest-status, regmail, notice, …) so the
-landing/splash screen can be exercised locally.
+It is **not** meant to be deployed to Hans's live servers. Keep the repo private — the
+captured files carry Hans's "no re-hosting" copyright header.
 
-> The captured files carry Hans's copyright header ("re-hosting on other sites is prohibited without
-> written permission"). Keep this repo private and use it for local study/testing only.
+## Quick start (solo play)
+
+```bash
+cd hans-client
+npm install
+
+# 1) Game assets (coffee-surviors overlap + Hans .d2/.h2 body/head parts)
+git clone --depth 1 https://github.com/hauserJr/coffee-surviors.git /tmp/coffee-surviors
+npm run assets:sync -- --coffee /tmp/coffee-surviors
+# Optional but recommended (headed Chrome; Cloudflare blocks curl/headless):
+#   CHROME=/usr/local/bin/google-chrome xvfb-run -a npm run assets:capture-parts
+
+# 2) Play server (guest/register/login + save/run + plaza WebSocket)
+npm run play          # http://127.0.0.1:8787/
+
+# 3) Open the URL → 訪客 → 進入遊戲 → 建立劍士 → 開始遊戲 → 與隊長交談 → 普隆德拉原野 → 出發
+```
+
+Progress is stored in `play-data/accounts.json`. Guest and registration work with no Hans quota.
+
+Automated proof (needs the play server already running):
+
+```bash
+CHROME=/usr/local/bin/google-chrome xvfb-run -a npm run playthrough
+```
 
 ## Layout
 
 | Path | What |
 |---|---|
-| `upstream/` | Untouched capture (taken 2026-12-03 ~21:15 UTC+8). `index_response.html` is the raw edge response (incl. Worker-injected notice). Hashes in `UPSTREAM.sha256`. |
-| `tools/apply_patches.py` | Builds `dist/` from `upstream/`; every edit is a must-match replacement. |
-| `dist/` | Patched, runnable client (committed so it can be served/diffed directly). |
-| `tools/dev-server.mjs` | Static server + mock pre-login API (`--dir dist\|upstream`, `--guest on\|off`). |
-| `tools/capture.mjs` | Re-capture script (headed Chrome; Cloudflare blocks curl/headless). |
-| `mock-api/` | Sample JSON captured from the live site, used by the dev server. |
-| `tests/run.mjs` | Regression checks (bug reproduced on `upstream/`, fixed on `dist/`). |
+| `upstream/` | Untouched capture (2026-12-03). Hashes in `UPSTREAM.sha256`. |
+| `tools/apply_patches.py` | Builds `dist/` from `upstream/`. |
+| `dist/` | Patched runnable client. |
+| `tools/dev-server.mjs` | Splash-only mock (`--guest on\|off`). |
+| `tools/play-server.mjs` | **Solo/offline play** API + plaza WS + filtered manifest. |
+| `tools/sync-play-assets.mjs` | Copies coffee-surviors `client/assets` → `play-assets/`, synthesizes `.d2`/`.h2` aliases. |
+| `tools/capture-hans-parts.mjs` | Headed capture of authentic Hans `.d2`/`.h2` part JSON + palettes. |
+| `tools/playthrough.mjs` | Guest → create → Prontera field → HUD timer. |
+| `play-assets/` | Local game assets (**gitignored**, ~280 MB). |
+| `play-data/` | Local account saves (**gitignored**). |
+| `mock-api/` | Sample JSON for splash endpoints. |
+| `tests/run.mjs` | Regression checks for the client patches. |
 
-Captured bundles (versions as named by the live site): `main-BNOcv2PN.hz4a1ff687.js` (3.06 MB),
-`soul_linker-DllBVIRO.hz84c9b7bd.js` (3.55 MB), `main-D3mWrOYd.css`, `hans-splash.js`, the Pixi
-chunks (`WebGLRenderer`, `WebGPURenderer`, `CanvasRenderer`, `RenderTargetSystem`, `browserAll`,
-`webworkerAll`, `TextStyle`, `BitmapFont`, `CanvasPool`, `Filter`, `getPo2TextureFromSource`,
-`getTexelRangeRects`), `sw.js`, `hans-news.json`, `assets/manifest.json` (asset index only — the ~10k
-sprites/icons/sounds are **not** captured), splash images and app icons.
+## Asset gaps
 
-Not captured (Cloudflare re-challenged the requests): `talents.html` + its JS, `legal.html`,
-`credits.html`, `donate.html`, `descargas.html`, `app-manifest.json`, `hans-notice.json`
-(a sample is in `mock-api/`). None are needed for the splash or the fixes below.
+`play-server` serves a **filtered** `/assets/manifest.json` that only lists files present under
+`play-assets/` (plus Hans character/equipment metadata). That avoids the splash
+「下載資料不完全」abort when Hans-only sprites are missing.
 
-## Fixes in `dist/` (audit item → change)
+Still missing vs live Hans (see `play-assets/ASSET-GAPS.json` after sync):
 
-| # | Audit item | Change |
-|---|---|---|
-| 1 | Vault `RangeError` (`ub()` in `A1()`) | `String.fromCharCode` over 32 KB slices (same as coffee-surviors `Fx`); the `catch` now `console.warn`s instead of hiding the failure |
-| 4 | `POST /api/guest` 403 spam | `km()` first reads `GET api/guest-status`; if `off` it does not POST. A `guestClosed` answer is also never retried (previously 3 retries at 20/40/60 s) |
-| 5 | Desktop eagerly loads ~10k assets | `RO_LZ.on` no longer requires a touch device (`?nolazy` restores the old behaviour). Locally: 3141 → 656 requests on the login page |
-| 6 | Notice overlaps News modal / split dismiss keys | `#ro-notice` z-index 36 (above splash 30, below `#news-popup` 40), hidden while any `.overlay` is open; `hans-splash.js` reads **and** writes both `ro-notice-id-<id>` (Worker) and the hash key |
-| 7 | Register/splash overflow | Splash is offset below the notice, reserves the real footer height, card `max-height` accounts for notice/footer/stacked logo (measured in JS); verified at 1024×623, 390×844, 844×390 |
-| 8 | Doubled `V0.19.1 V0.19.1` labels | Headings in the three news constants (`Kx`/`J_`/`Q_`) de-duplicated |
-| 9 | EN gaps | Guest-paused panel, news card, "operated by", notice title/close button, tagline and registration bar follow `ro-survivors:settings.lang` / `<html lang>` |
-| – | Edge-injected HTML | `dist/index.html` drops the Worker's stale `#ro-notice` block and Cloudflare's challenge script; the notice now comes from `hans-notice.json` via `hans-splash.js` |
-| – | Service worker | Shell cache name suffixed `-hansro1` so patched same-URL bundles replace cached copies |
+- ~218 Hans-only sprites (Ch2/Ch3/raid/xmas/…)
+- ~20 Hans-only maps (raid_*, gef_dun01, nif_fild01, …) — early Prontera/`prt_fild08` is covered
+- Extra items/cards/sounds/BGM for late content
+- Equipment part JSONs for some Hans-only gear
 
-The EN/ES **news bodies** are still the zh-TW text (the three constants are identical upstream); only
-the version labels were fixed.
+Map folder aliases from coffee: `byalan`→`byalan_field`, `payon`→`payon_field`,
+`gef_fild10`→`gef_fild08`, `louyang`/`xmas`→`festival`.
 
-## Not fixed (and why)
+## Client patches in `dist/` (from PR #1)
 
-* **Save/sync resilience (audit #2).** Hans's save path (`RO_SVT`, `RO_SVM`, `RO_LOOTSAFE`, `wid`/`mine`)
-  differs from the official 0.9.1 code that coffee-surviors patches (`localSaveRetry`), and the
-  correct behaviour depends on the Hans server's `wid`/`rev` semantics, which cannot be verified without
-  that backend. Left as-is rather than guessing.
-* **Lockout / "play offline" notice wording (audit #3)** is server/Worker content (`hans-notice.json`,
-  `guestgate.js`, `regmail`), not client code.
-* **Cloudflare RUM 404, CSP report-only noise, registration quota, `status.json`/`notice` feed
-  consolidation, CF challenges on JSON endpoints, `/donate.html` styling** — Hans infrastructure or
-  pages that were not captured.
+Vault `ub()` chunking, guest 403 short-circuit, desktop `RO_LZ`, notice/news stacking,
+splash overflow, de-duplicated `V0.19.1` news labels, EN splash strings. See the table in
+git history / PR #1 for details.
 
-## Verify locally
+## Splash-only verify (no assets)
 
 ```bash
-cd hans-client
-npm install                 # playwright-core only; uses installed Google Chrome
 python3 tools/apply_patches.py
-node tools/dev-server.mjs --dir dist          # http://127.0.0.1:8787/  (add --guest on to see the other branch)
-npm test                    # CHROME=/path/to/chrome if Chrome is not on the default channel
+node tools/dev-server.mjs --dir dist
+npm test
 ```
-
-In the browser (DevTools → Network): with the default mock (guest off) there is **no** `POST /api/guest`,
-only `GET /api/guest-status`; compare with `node tools/dev-server.mjs --dir upstream --port 8788`, which
-POSTs once per page load (plus retries). Without a backend the game cannot go past the splash screen
-and the asset files are absent, so asset requests 404.
