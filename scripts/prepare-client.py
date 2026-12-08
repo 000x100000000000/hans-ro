@@ -1,4 +1,4 @@
-"""Apply explicit loopback-only deployment adaptations to the preserved build."""
+"""Apply explicit local-deployment adaptations to the preserved build."""
 from pathlib import Path
 import re
 
@@ -6,9 +6,11 @@ ROOT=Path(__file__).resolve().parents[1]
 client=ROOT/'client'
 main=client/'build/main-BhDiOjbR.js'
 source=(ROOT/'reference/main.js').read_text('utf8')
+# Allow loopback, private LAN ranges, and .local so a self-hosted copy can
+# be tested from other devices on the same network.
 old='function Yc(){return ly===null&&(ly=o_.includes(i_(location.hostname))),ly}'
 assert source.count(old)==1
-source=source.replace(old,'function Yc(){return ["127.0.0.1","localhost","[::1]"].includes(location.hostname)||o_.includes(i_(location.hostname))}')
+source=source.replace(old,'function Yc(){return localDeploymentHost()||o_.includes(i_(location.hostname))}')
 def patch_once(old,new):
     global source
     assert source.count(old)==1,old[:100]
@@ -18,7 +20,7 @@ def patch_once(old,new):
 patch_once('function Ea(a){Ch=!0;', 'function Ea(a){if(localLoopbackNoTrap())return;Ch=!0;')
 patch_once('function s6(){try{', 'function s6(){if(localLoopbackNoTrap())return;try{')
 patch_once('springTrap(){if(this.trapAt', 'springTrap(){if(localLoopbackNoTrap())return;if(this.trapAt')
-source+='\nfunction localLoopbackNoTrap(){return ["127.0.0.1","localhost","[::1]"].includes(location.hostname)}\n'
+source+='\nfunction localDeploymentHost(){const h=String(location.hostname||"").toLowerCase();if(["127.0.0.1","localhost","[::1]","::1"].includes(h))return true;if(h.endsWith(".local"))return true;const m=/^(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})$/.exec(h);if(!m)return false;const a=+m[1],b=+m[2],c=+m[3],d=+m[4];if([a,b,c,d].some(x=>x>255))return false;return a===10||a===127||a===192&&b===168||a===172&&b>=16&&b<=31||a===169&&b===254}\nfunction localLoopbackNoTrap(){return localDeploymentHost()}\n'
 # A large encrypted vault must not exceed the engine's function argument limit.
 patch_once('const Fx=a=>btoa(String.fromCharCode(...a)),zx=',
            'const Fx=a=>{let text="";for(let offset=0;offset<a.length;offset+=32768)text+=String.fromCharCode(...a.subarray(offset,offset+32768));return btoa(text)},zx=')
@@ -112,7 +114,7 @@ patch_once('const t=se;await Ys();try{const s=await et("POST","op",a);',
            'const t=se;await Ys();if(se!==t||sh())throw new Error(d("Guardando la partida anterior…"));try{const s=await et("POST","op",a);')
 prefix='async function et(a,e,t,s=!1){if(!Yc())throw new Error("host");'
 assert source.count(prefix)==1
-source=source.replace(prefix,prefix+'let localOperationKey=null;if((e==="op"||e.startsWith("endless/"))&&t&&!["loot","tick","runstate"].includes(t.op)&&["127.0.0.1","localhost"].includes(location.hostname)){const k="local-operation:"+e+":"+JSON.stringify(t);localOperationKey=k;let id=sessionStorage.getItem(k);if(!id){id=crypto.randomUUID();sessionStorage.setItem(k,id)}t={...t,wid:id};}')
+source=source.replace(prefix,prefix+'let localOperationKey=null;if((e==="op"||e.startsWith("endless/"))&&t&&!["loot","tick","runstate"].includes(t.op)&&localDeploymentHost()){const k="local-operation:"+e+":"+JSON.stringify(t);localOperationKey=k;let id=sessionStorage.getItem(k);if(!id){id=crypto.randomUUID();sessionStorage.setItem(k,id)}t={...t,wid:id};}')
 reply='if(!o.ok)throw new Ot(o.status,i);return i}'
 assert source.count(reply)==1
 source=source.replace(reply,'if(localOperationKey&&(o.ok||o.status<500))sessionStorage.removeItem(localOperationKey);'+reply)
@@ -137,4 +139,4 @@ html=html.replace('<title>','<meta name="local-build" content="9742f92f6"><title
 (client/'index.html').write_text(html,'utf8')
 (client/'status.json').write_text('{"state":"ok"}','utf8')
 (client/'sw.js').write_text("self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));",'utf8')
-print('Prepared official build 9742f92f6 for loopback deployment')
+print('Prepared official build 9742f92f6 for local/LAN deployment')

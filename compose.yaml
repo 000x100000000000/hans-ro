@@ -21,7 +21,9 @@ services:
     environment:
       DATABASE_URL: postgresql://coffee:${COFFEE_DB_PASSWORD}@db:5432/coffee
     ports:
-      - "127.0.0.1:${COFFEE_PORT:-8786}:8786"
+      # Bind all interfaces so LAN devices can reach the game. Override with
+      # COFFEE_BIND=127.0.0.1 for loopback-only access.
+      - "${COFFEE_BIND:-0.0.0.0}:${COFFEE_PORT:-8786}:8786"
     volumes:
       - ./client:/app/client:ro
 volumes:

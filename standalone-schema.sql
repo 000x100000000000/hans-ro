@@ -63,3 +63,14 @@ CREATE TABLE IF NOT EXISTS localro.services (
  value jsonb NOT NULL,
  PRIMARY KEY(account,key)
 );
+CREATE TABLE IF NOT EXISTS localro.recovery_tickets (
+ ticket text PRIMARY KEY,
+ account bigint NOT NULL REFERENCES localro.accounts(id),
+ expires timestamptz NOT NULL DEFAULT now()+interval '30 minutes'
+);
+CREATE TABLE IF NOT EXISTS localro.guest_names (
+ name text PRIMARY KEY,
+ guest text NOT NULL,
+ character_id text NOT NULL,
+ UNIQUE(guest,character_id)
+);

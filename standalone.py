@@ -46,6 +46,46 @@ def password_hash(password,salt=None):
     salt=salt or secrets.token_hex(16)
     return salt+':'+hashlib.scrypt(password.encode(),salt=bytes.fromhex(salt),n=16384,r=8,p=1).hex()
 
+def answers_hash(answers,salt=None):
+    salt=salt or secrets.token_hex(16)
+    payload='\0'.join(str(a).casefold().strip() for a in answers)
+    return salt+':'+hashlib.scrypt(payload.encode(),salt=bytes.fromhex(salt),n=16384,r=8,p=1).hex()
+
+def valid_answers(value):
+    if not isinstance(value,list) or len(value)!=5: raise Reject('bad')
+    if any(not isinstance(a,str) or not 1<=len(a)<=80 for a in value): raise Reject('bad')
+    return value
+
+def store_answers(con,account_id,answers):
+    hashed=answers_hash(answers)
+    con.execute('INSERT INTO localro.services VALUES(%s,%s,%s) ON CONFLICT(account,key) DO UPDATE SET value=EXCLUDED.value',
+                (account_id,'security-questions',Jsonb({'hash':hashed})))
+    return con.execute("UPDATE localro.accounts SET recovery='set' WHERE id=%s RETURNING *",(account_id,)).fetchone()
+
+def clear_answers(con,account_id):
+    con.execute("DELETE FROM localro.services WHERE account=%s AND key='security-questions'",(account_id,))
+    return con.execute("UPDATE localro.accounts SET recovery='declined' WHERE id=%s RETURNING *",(account_id,)).fetchone()
+
+def verify_answers(con,account,answers):
+    row=con.execute("SELECT value FROM localro.services WHERE account=%s AND key='security-questions'",(account['id'],)).fetchone()
+    if not row or account.get('recovery')!='set': raise Reject('missing',404)
+    saved=row['value'].get('hash','')
+    if not isinstance(saved,str) or ':' not in saved: raise Reject('missing',404)
+    salt=saved.split(':',1)[0]
+    return hmac.compare_digest(saved,answers_hash(answers,salt))
+
+def recover_attempts(con,account_id,failed=False):
+    key='recover-attempts'
+    row=con.execute('SELECT value FROM localro.services WHERE account=%s AND key=%s',(account_id,key)).fetchone()
+    value=row['value'] if row else {'count':0,'at':0}
+    now=time.time()
+    if now-float(value.get('at',0))>7*24*3600: value={'count':0,'at':now}
+    if failed:
+        value={'count':int(value.get('count',0))+1,'at':now}
+        con.execute('INSERT INTO localro.services VALUES(%s,%s,%s) ON CONFLICT(account,key) DO UPDATE SET value=EXCLUDED.value',
+                    (account_id,key,Jsonb(value)))
+    return int(value.get('count',0))
+
 class Reject(Exception):
     def __init__(self,code,status=400,**extra): self.body={'error':code,**extra}; self.status=status
 
@@ -190,8 +230,17 @@ def dispatch(method,action,b,token):
             if not isinstance(name,str) or not re.fullmatch(r'\w{3,16}',name) or not isinstance(password,str) or not 8<=len(password)<=128: raise Reject('bad')
             if action=='register':
                 doc=valid_doc(b.get('doc',{}))
-                try: a=con.execute('INSERT INTO localro.accounts(name,password_hash,doc) VALUES(%s,%s,%s) RETURNING *',(name,password_hash(password),Jsonb(doc))).fetchone()
+                answers=valid_answers(b['answers']) if 'answers' in b else None
+                recovery='set' if answers else 'declined'
+                try: a=con.execute('INSERT INTO localro.accounts(name,password_hash,doc,recovery) VALUES(%s,%s,%s,%s) RETURNING *',(name,password_hash(password),Jsonb(doc),recovery)).fetchone()
                 except psycopg.errors.UniqueViolation: raise Reject('nameTaken',409)
+                if answers: a=store_answers(con,a['id'],answers)
+                guest=b.get('guest')
+                if isinstance(guest,str) and re.fullmatch(r'[0-9a-f]{32,64}',guest):
+                    for row in con.execute('SELECT name,character_id FROM localro.guest_names WHERE guest=%s',(guest,)).fetchall():
+                        try: con.execute('INSERT INTO localro.names VALUES(%s,%s,%s) ON CONFLICT DO NOTHING',(row['name'],a['id'],row['character_id']))
+                        except psycopg.errors.UniqueViolation: pass
+                    con.execute('DELETE FROM localro.guest_names WHERE guest=%s',(guest,))
             else:
                 a=con.execute('SELECT * FROM localro.accounts WHERE lower(name)=lower(%s) FOR UPDATE',(name,)).fetchone()
                 saved=a['password_hash'] if a else '0'*32+':'+'0'*128
@@ -201,6 +250,54 @@ def dispatch(method,action,b,token):
             raw=secrets.token_urlsafe(32)
             con.execute('INSERT INTO localro.sessions(token,account) VALUES(%s,%s)',(hashlib.sha256(raw.encode()).hexdigest(),a['id']))
             return save_reply(a)|{'token':raw}
+        if action=='recover/check':
+            name=b.get('name','');answers=valid_answers(b.get('answers'))
+            if not isinstance(name,str) or not re.fullmatch(r'\w{3,16}',name): raise Reject('bad')
+            a=con.execute('SELECT * FROM localro.accounts WHERE lower(name)=lower(%s) FOR UPDATE',(name,)).fetchone()
+            if not a: raise Reject('credentials',401)
+            if recover_attempts(con,a['id'])>=3: raise Reject('attempts',429)
+            if not verify_answers(con,a,answers):
+                recover_attempts(con,a['id'],failed=True); raise Reject('credentials',401)
+            con.execute("DELETE FROM localro.services WHERE account=%s AND key='recover-attempts'",(a['id'],))
+            ticket=secrets.token_urlsafe(24)
+            con.execute('DELETE FROM localro.recovery_tickets WHERE account=%s',(a['id'],))
+            con.execute('INSERT INTO localro.recovery_tickets(ticket,account) VALUES(%s,%s)',(hashlib.sha256(ticket.encode()).hexdigest(),a['id']))
+            return {'ticket':ticket}
+        if action=='recover':
+            ticket=b.get('ticket');password=b.get('password','')
+            if not isinstance(ticket,str) or not 8<=len(ticket)<=128 or not isinstance(password,str) or not 8<=len(password)<=128: raise Reject('bad')
+            digest=hashlib.sha256(ticket.encode()).hexdigest()
+            row=con.execute('SELECT * FROM localro.recovery_tickets WHERE ticket=%s AND expires>now() FOR UPDATE',(digest,)).fetchone()
+            if not row: raise Reject('ticket',401)
+            a=con.execute('UPDATE localro.accounts SET password_hash=%s WHERE id=%s RETURNING *',(password_hash(password),row['account'])).fetchone()
+            con.execute('DELETE FROM localro.recovery_tickets WHERE ticket=%s',(digest,))
+            con.execute('DELETE FROM localro.sessions WHERE account=%s',(a['id'],))
+            a=upgrade_projection(con,upgrade_second_jobs(con,a))
+            raw=secrets.token_urlsafe(32)
+            con.execute('INSERT INTO localro.sessions(token,account) VALUES(%s,%s)',(hashlib.sha256(raw.encode()).hexdigest(),a['id']))
+            return save_reply(a)|{'token':raw}
+        if action in ('guest-name','guest-names'):
+            guest=b.get('guest')
+            if not isinstance(guest,str) or not re.fullmatch(r'[0-9a-f]{32,64}',guest): raise Reject('bad')
+            if action=='guest-name':
+                name=b.get('name');cid=b.get('char')
+                if not isinstance(name,str) or not 1<=len(name)<=24 or not isinstance(cid,str) or not 1<=len(cid)<=80: raise Reject('bad')
+                try:
+                    con.execute('DELETE FROM localro.guest_names WHERE guest=%s AND character_id=%s',(guest,cid))
+                    con.execute('INSERT INTO localro.guest_names VALUES(%s,%s,%s)',(name.casefold(),guest,cid))
+                except psycopg.errors.UniqueViolation: raise Reject('nameTaken',409)
+                return {'ok':True}
+            chars=b.get('chars')
+            if not isinstance(chars,list) or len(chars)>15: raise Reject('bad')
+            for entry in chars:
+                if not isinstance(entry,dict): raise Reject('bad')
+                name=entry.get('name');cid=entry.get('id')
+                if not isinstance(name,str) or not 1<=len(name)<=24 or not isinstance(cid,str) or not 1<=len(cid)<=80: raise Reject('bad')
+                try:
+                    con.execute('DELETE FROM localro.guest_names WHERE guest=%s AND character_id=%s',(guest,cid))
+                    con.execute('INSERT INTO localro.guest_names VALUES(%s,%s,%s)',(name.casefold(),guest,cid))
+                except psycopg.errors.UniqueViolation: raise Reject('nameTaken',409)
+            return {'ok':True}
         if action in ('visit','crash'): return {'ok':True}
         a=authenticate(con,token); aid=a['id']
         if action=='logout':
@@ -270,7 +367,13 @@ def dispatch(method,action,b,token):
             if proof and RULES['stages'][proof['stage']].get('story'):reply['storyItems']=story_items
             con.execute('INSERT INTO localro.writes VALUES(%s,%s,%s,%s)',(aid,wid,digest,Jsonb(reply)))
             return reply
-        if action in ('enter','env','questions/decline'):return {'ok':True}
+        if action in ('enter','env'):return {'ok':True}
+        if action=='questions':
+            store_answers(con,aid,valid_answers(b.get('answers')))
+            return {'ok':True}
+        if action=='questions/decline':
+            clear_answers(con,aid)
+            return {'ok':True}
         if action=='name':
             name=b.get('name');cid=b.get('char')
             if not isinstance(name,str) or not 1<=len(name)<=24 or not isinstance(cid,str):raise Reject('bad')
@@ -399,7 +502,7 @@ async def api(request):
         if origin and origin!=f'{request.scheme}://{request.host}':raise Reject('origin',403)
         action=request.match_info['action']
         if request.method not in ('GET','POST','PUT'):raise Reject('method',405)
-        if action in ('register','login'):
+        if action in ('register','login','recover','recover/check'):
             q=limits[request.remote];now=time.monotonic()
             while q and q[0]<now-60:q.popleft()
             if len(q)>=24:raise Reject('rate',429)
@@ -439,12 +542,15 @@ async def index(request):return web.FileResponse(ROOT/'client/index.html')
 
 def main():
     with connect() as con:con.execute((ROOT/'standalone-schema.sql').read_text('utf8'))
+    host=os.environ.get('COFFEE_HOST','0.0.0.0')
+    port=int(os.environ.get('COFFEE_PORT','8786'))
     app=web.Application(client_max_size=8*1024*1024)
     app.router.add_route('*','/api/{action:.*}',api)
     app.router.add_get('/ws',socket)
     app.router.add_get('/ws-run',socket)
     app.router.add_get('/',index)
     app.router.add_static('/',ROOT/'client',show_index=False)
-    web.run_app(app,host='0.0.0.0',port=8786,access_log=None)
+    print(f'Coffee RO listening on http://{host}:{port}/ (LAN: use this machine\'s IP)',flush=True)
+    web.run_app(app,host=host,port=port,access_log=None)
 
 if __name__=='__main__':main()
